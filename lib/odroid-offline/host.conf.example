@@ -1,0 +1,20 @@
+# Pi Backup Toolkit - ODROID-C2 host configuration
+# Replace example values with verified device-specific settings.
+# This development version supports single-partition SD media.
+# Retention is configured but automatic deletion is disabled.
+
+PLATFORM=odroid-c2
+HOSTNAME=odroid-example
+IP_ADDRESS=192.0.2.10
+
+ROOT_DEVICE=/dev/mmcblk0
+ROOT_PARTITION=/dev/mmcblk0p1
+ROOT_UUID=00000000-0000-0000-0000-000000000000
+
+NETWORK_INTERFACE=eth0
+NETWORK_MODE=dhcp
+
+BACKUP_MOUNT=/mnt/odroid-backup
+BACKUP_TARGET=192.0.2.20:/mnt/user/backups/odroid-c2/odroid-example
+NFS_VERSION=4.2
+RETENTION=10

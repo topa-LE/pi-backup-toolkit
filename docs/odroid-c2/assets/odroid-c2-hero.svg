@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="837" height="340" viewBox="0 0 831 338" role="img" aria-labelledby="title description">
+<title id="title">ODROID-C2 offline backup and restore</title>
+<desc id="description">ARM64 system, SD storage, NAS backup and verified restore.</desc>
+<defs><linearGradient id="background" x2="1" y2="1"><stop offset="0" stop-color="#343A44"/><stop offset="1" stop-color="#20252C"/></linearGradient></defs>
+<rect x="1" y="1" width="829" height="336" rx="16" fill="url(#background)" stroke="#41464E"/>
+<text x="26" y="36" fill="#528BC4" font-size="12" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">PI BACKUP TOOLKIT</text>
+<text x="26" y="72" fill="#E1E6EB" font-size="29" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">ODROID-C2</text>
+<text x="26" y="102" fill="#E1E6EB" font-size="20" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Offline Backup &amp; Bare-Metal Restore</text>
+<text x="26" y="126" fill="#AAB4BF" font-size="13" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Native ARM64 | DietPi | EXT4 | NFS</text>
+<rect x="22" y="151" width="178" height="113" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(38 166)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M3 3H29V29H3Z M10 10H22V22H10Z M0 9H3 M0 16H3 M0 23H3 M29 9H32 M29 16H32 M29 23H32"/></g>
+<text x="38" y="220" fill="#E1E6EB" font-size="15" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">ARM64</text>
+<text x="38" y="242" fill="#AAB4BF" font-size="11" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">ODROID-C2</text>
+<rect x="225" y="151" width="178" height="113" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(241 166)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M7 2H23L29 8V30H7Z M11 5V13 M15 5V13 M19 5V13 M23 8V13"/></g>
+<text x="241" y="220" fill="#E1E6EB" font-size="15" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Offline SD</text>
+<text x="241" y="242" fill="#AAB4BF" font-size="11" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Boot area + EXT4</text>
+<rect x="428" y="151" width="178" height="113" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(444 166)" stroke="#B39DDB" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M3 3H29V13H3Z M3 19H29V29H3Z M7 8H9 M7 24H9 M15 8H25 M15 24H25"/></g>
+<text x="444" y="220" fill="#E1E6EB" font-size="15" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">NAS storage</text>
+<text x="444" y="242" fill="#AAB4BF" font-size="11" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Compressed backup</text>
+<rect x="631" y="151" width="178" height="113" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(647 166)" stroke="#42B58C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2L29 7V17Q29 25 16 31Q3 25 3 17V7Z M9 16L14 21L23 11"/></g>
+<text x="647" y="220" fill="#E1E6EB" font-size="15" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Verified restore</text>
+<text x="647" y="242" fill="#AAB4BF" font-size="11" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Physical SD tested</text>
+<path d="M203 206 L221 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M214 201 L221 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M214 211 L221 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M406 206 L424 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M417 201 L424 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M417 211 L424 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M609 206 L627 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M620 201 L627 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M620 211 L627 206" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="22" y="281" width="787" height="38" rx="8" fill="#282D34" stroke="#41464E"/>
+<g transform="translate(33 284)" stroke="#42B58C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2A14 14 0 1 0 16 30A14 14 0 1 0 16 2 M8 16L14 22L24 10"/></g>
+<text x="77" y="305" fill="#42B58C" font-size="13" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">REAL HARDWARE TEST PASSED</text>
+<text x="790" y="305" fill="#AAB4BF" font-size="12" font-weight="400" text-anchor="end" font-family="Arial, Helvetica, sans-serif">28 December 2026</text>
+</svg>

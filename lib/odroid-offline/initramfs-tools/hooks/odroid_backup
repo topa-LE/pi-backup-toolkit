@@ -1,0 +1,110 @@
+#!/bin/sh
+# Pi Backup Toolkit - ODROID-C2 initramfs integration.
+# Collect offline backup dependencies without starting a backup.
+
+set -eu
+
+PREREQ=""
+
+prereqs()
+{
+    echo "$PREREQ"
+}
+
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+# BEGIN ODROID GCC RUNTIME
+# glibc loads libgcc_s dynamically during pthread cancellation
+# and thread unwinding. Static dependency scanning is insufficient.
+GCC_RUNTIME="$(ldconfig -p | awk '
+    $1 == "libgcc_s.so.1" && !found {
+        print $NF
+        found=1
+    }
+')"
+
+if [ -z "$GCC_RUNTIME" ] || [ ! -f "$GCC_RUNTIME" ]; then
+    echo "ERROR: Native libgcc_s.so.1 runtime not found." >&2
+    exit 1
+fi
+
+copy_exec "$GCC_RUNTIME"
+
+echo "ODROID: Included GCC runtime: $GCC_RUNTIME"
+# END ODROID GCC RUNTIME
+
+
+SOURCE_DIR="/opt/odroid-backup"
+CONFIG_FILE="$SOURCE_DIR/host.conf"
+ENGINE_FILE="$SOURCE_DIR/backup-engine.sh"
+
+fail()
+{
+    echo "odroid_backup hook: $*" >&2
+    exit 1
+}
+
+[ -r "$CONFIG_FILE" ] ||
+    fail "Missing host configuration: $CONFIG_FILE"
+
+[ -x "$ENGINE_FILE" ] ||
+    fail "Missing backup engine: $ENGINE_FILE"
+
+[ -x /usr/share/initramfs-tools/hooks/klibc-utils ] ||
+    fail "Missing klibc-utils hook"
+
+for PROGRAM in \
+    /usr/sbin/partclone.ext4 \
+    /usr/sbin/partclone.chkimg \
+    /usr/bin/zstd \
+    /usr/sbin/sfdisk \
+    /usr/sbin/blkid \
+    /usr/sbin/blockdev \
+    /usr/bin/sha256sum \
+    /usr/sbin/mount.nfs \
+    /bin/busybox
+do
+    [ -x "$PROGRAM" ] ||
+        fail "Required program missing: $PROGRAM"
+
+    copy_exec "$PROGRAM"
+done
+
+# ipconfig is supplied by the standard klibc-utils hook.
+# Include NFS client configuration when present.
+
+for FILE in \
+    /etc/netconfig \
+    /etc/protocols \
+    /etc/nfs.conf \
+    /etc/idmapd.conf
+do
+    if [ -r "$FILE" ]; then
+        copy_file config "$FILE"
+    fi
+done
+
+# Include network filesystem modules and their dependencies.
+manual_add_modules nfs
+manual_add_modules nfsv4
+
+mkdir -p \
+    "$DESTDIR/etc/odroid-backup" \
+    "$DESTDIR/usr/lib/odroid-backup"
+
+install -m 0600 \
+    "$CONFIG_FILE" \
+    "$DESTDIR/etc/odroid-backup/host.conf"
+
+install -m 0755 \
+    "$ENGINE_FILE" \
+    "$DESTDIR/usr/lib/odroid-backup/backup-engine.sh"
+
+echo "odroid_backup hook: dependencies collected"

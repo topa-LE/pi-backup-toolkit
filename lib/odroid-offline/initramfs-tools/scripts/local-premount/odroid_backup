@@ -1,0 +1,651 @@
+#!/bin/sh
+# Pi Backup Toolkit - ODROID-C2 one-shot offline backup.
+# Runs after root device discovery and before the normal root mount.
+
+PREREQ=""
+
+prereqs()
+{
+    echo "$PREREQ"
+}
+
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+CONF="/etc/odroid-backup/host.conf"
+ENGINE="/usr/lib/odroid-backup/backup-engine.sh"
+RESTORE_ENGINE="/usr/lib/odroid-restore/restore-engine.sh"
+REQUEST_LIBRARY="/usr/lib/odroid-restore/restore-request.sh"
+RESTORE_HANDOFF="/run/odroid-restore-authorized"
+PROBE="/run/odroid-backup-probe"
+REQUEST_REL="var/lib/odroid-backup/request"
+RESULT_REL="var/lib/odroid-backup/last-result"
+RESTORE_RESULT_REL="var/lib/odroid-backup/last-restore-result"
+BB="/bin/busybox"
+
+log()
+{
+    echo "[odroid-backup-startup] $*"
+    if [ -w /dev/kmsg ]; then
+        printf '<6>[odroid-backup-startup] %s\n' "$*" \
+            > /dev/kmsg
+    fi
+}
+
+stop_unsafe()
+{
+    log "UNSAFE STATE: $*"
+    log "Backup disabled. Manual recovery required."
+    log "Automatic reboot suppressed to prevent a reboot loop."
+
+    while :; do
+        "$BB" sleep 60
+    done
+}
+
+# Missing integration must not prevent a normal boot.
+[ -r "$CONF" ] || exit 0
+[ -x "$ENGINE" ] || exit 0
+[ -x "$BB" ] || exit 0
+
+. "$CONF"
+
+[ "${PLATFORM:-}" = "odroid-c2" ] || exit 0
+[ -n "${ROOT_DEVICE:-}" ] || exit 0
+[ -n "${ROOT_PARTITION:-}" ] || exit 0
+[ -n "${ROOT_UUID:-}" ] || exit 0
+
+MODEL="$("$BB" tr -d '\000' < /proc/device-tree/model)"
+
+case "$MODEL" in
+    *ODROID-C2*) ;;
+    *) exit 0 ;;
+esac
+
+DISK_NAME="${ROOT_DEVICE#/dev/}"
+PART_NAME="${ROOT_PARTITION#/dev/}"
+
+case "$DISK_NAME" in
+    mmcblk[0-9]|mmcblk[0-9][0-9]) ;;
+    *) exit 0 ;;
+esac
+
+[ "$PART_NAME" = "${DISK_NAME}p1" ] || exit 0
+
+WAIT=0
+
+while [ ! -b "$ROOT_PARTITION" ]; do
+    WAIT=$((WAIT + 1))
+
+    if [ "$WAIT" -ge 15 ]; then
+        log "Root device unavailable; normal boot."
+        exit 0
+    fi
+
+    "$BB" sleep 1
+done
+
+ACTUAL_UUID="$(/usr/sbin/blkid \
+    -s UUID -o value "$ROOT_PARTITION" 2>/dev/null)" ||
+    exit 0
+
+[ "$ACTUAL_UUID" = "$ROOT_UUID" ] || {
+    log "Root UUID mismatch; normal boot."
+    exit 0
+}
+
+PART_ID="$("$BB" cat "/sys/class/block/$PART_NAME/dev")" ||
+    exit 0
+
+DISK_ID="$("$BB" cat "/sys/class/block/$DISK_NAME/dev")" ||
+    exit 0
+
+is_offline()
+{
+    "$BB" awk \
+        -v disk="$DISK_ID" \
+        -v part="$PART_ID" \
+        '$3 == disk || $3 == part {found=1}
+         END {exit found ? 1 : 0}' \
+        /proc/self/mountinfo
+}
+
+if ! is_offline; then
+    log "Root device already mounted; backup skipped."
+    exit 0
+fi
+
+"$BB" mkdir -p "$PROBE" || exit 0
+
+# Read-only probe without ext4 journal replay.
+if ! "$BB" mount \
+    -t ext4 \
+    -o ro,noload,nosuid,nodev,noexec \
+    "$ROOT_PARTITION" "$PROBE"
+then
+    log "Request probe failed; normal boot."
+    exit 0
+fi
+
+REQUEST="$PROBE/$REQUEST_REL"
+REQUEST_VALUE=""
+
+
+state_is_safe()
+{
+    for DIR in "$PROBE/var" "$PROBE/var/lib" \
+        "$PROBE/var/lib/odroid-backup"
+    do
+        [ -d "$DIR" ] && [ ! -L "$DIR" ] || return 1
+        [ "$("$BB" stat -c '%u' "$DIR")" = "0" ] || return 1
+
+        MODE="$("$BB" stat -c '%a' "$DIR")" || return 1
+        case "$MODE" in
+            ""|*[!0-7]*) return 1 ;;
+        esac
+
+        [ "$((0$MODE & 022))" -eq 0 ] || return 1
+    done
+
+    return 0
+}
+
+request_is_safe()
+{
+    state_is_safe || return 1
+
+    [ -f "$REQUEST" ] && [ ! -L "$REQUEST" ] || return 1
+    [ "$("$BB" stat -c '%u:%a' "$REQUEST")" = "0:600" ] ||
+        return 1
+
+    EXPECTED_BYTES="$(printf 'BACKUP_V2:00000000-000000\n' |
+        "$BB" wc -c)"
+
+    [ "$("$BB" wc -c < "$REQUEST")" -eq "$EXPECTED_BYTES" ] ||
+        return 1
+
+    return 0
+}
+
+valid_request()
+{
+    case "$1" in
+        BACKUP_V2:[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9])
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+persist_result()
+{
+    state_is_safe || return 1
+
+    RESULT="$PROBE/$RESULT_REL"
+
+    if [ -e "$RESULT" ] || [ -L "$RESULT" ]; then
+        [ -f "$RESULT" ] && [ ! -L "$RESULT" ] || return 1
+        [ "$("$BB" stat -c '%u:%a' "$RESULT")" = "0:600" ] ||
+            return 1
+    fi
+
+    TEMP="$("$BB" mktemp "$PROBE/var/lib/odroid-backup/.result.XXXXXX")" ||
+        return 1
+
+    if (
+        umask 077
+        printf 'BACKUP_ID=%s\nSTATUS=%s\nEXIT_CODE=%s\n' \
+            "$REQUEST_ID" "$1" "$2" > "$TEMP"
+    ) &&
+       "$BB" chmod 0600 "$TEMP" &&
+       "$BB" mv -f "$TEMP" "$RESULT" &&
+       "$BB" sync
+    then
+        return 0
+    fi
+
+    "$BB" rm -f "$TEMP"
+    return 1
+}
+
+# ODROID_RESTORE_RESULT_V1
+persist_restore_result()
+(
+    state_is_safe || exit 1
+
+    [ "$("$BB" stat -c '%u:%a' "$PROBE/var/lib/odroid-backup")" = \
+        "0:700" ] || exit 1
+
+    case "$1:$2" in
+        RUNNING:NA|SUCCESS:0) ;;
+        FAILED:*)
+            case "$2" in
+                ''|*[!0-9]*) exit 1 ;;
+            esac
+            [ "$2" -gt 0 ] && [ "$2" -le 255 ] || exit 1
+            ;;
+        *) exit 1 ;;
+    esac
+
+    RESULT="$PROBE/$RESTORE_RESULT_REL"
+
+    if [ -e "$RESULT" ] || [ -L "$RESULT" ]; then
+        [ -f "$RESULT" ] && [ ! -L "$RESULT" ] || exit 1
+        [ "$("$BB" stat -c '%u:%a:%h' "$RESULT")" = \
+            "0:600:1" ] || exit 1
+    fi
+
+    TEMP="$("$BB" mktemp "$PROBE/var/lib/odroid-backup/.restore-result.XXXXXX")" ||
+        exit 1
+
+    trap '"$BB" rm -f -- "$TEMP"' EXIT
+
+    umask 077
+
+    printf 'BACKUP_ID=%s\nOPERATION=RESTORE_CHECK\nSTATUS=%s\nEXIT_CODE=%s\nPHYSICAL_RESTORE=DISABLED\n' \
+        "$RESTORE_ID" "$1" "$2" > "$TEMP" || exit 1
+
+    "$BB" chmod 0600 "$TEMP" || exit 1
+    "$BB" mv -f "$TEMP" "$RESULT" || exit 1
+    "$BB" sync || exit 1
+)
+
+# ODROID_PHYSICAL_FINALIZATION_V1
+# Invoke only after the destructive engine exits and after
+# successful result persistence, where applicable.
+# Never fall through to normal boot after a physical restore.
+
+finalize_physical_restore()
+{
+    if [ "$#" -ne 1 ]; then
+        stop_unsafe "Invalid physical restore exit status"
+    fi
+
+    if [ "$1" != 0 ]; then
+        stop_unsafe "Physical restoration failed: exit status $1"
+    fi
+
+    is_offline ||
+        stop_unsafe "Unexpected target mount after physical restore"
+
+    "$BB" sync ||
+        stop_unsafe "Physical restore synchronization failed"
+
+    log "Physical restore successful. Restart required."
+
+    "$BB" reboot -f
+
+    stop_unsafe "Restart returned after physical restoration"
+}
+
+# ODROID_PHYSICAL_DISPATCH_V1
+
+persist_physical_restore_success()
+(
+    umask 077
+
+    state_is_safe || exit 1
+
+    CURRENT="$(
+        . "$REQUEST_LIBRARY" &&
+        classify_operation_request "$PROBE/var/lib/odroid-backup" 0
+    )" || exit 1
+
+    [ "$CURRENT" = NONE ] || exit 1
+
+    RESULT="$PROBE/var/lib/odroid-backup/last-physical-restore-result"
+
+    if [ -e "$RESULT" ] || [ -L "$RESULT" ]; then
+        [ -f "$RESULT" ] && [ ! -L "$RESULT" ] || exit 1
+
+        [ "$("$BB" stat -c '%u:%a:%h' "$RESULT")" = \
+            "0:600:1" ] || exit 1
+    fi
+
+    TEMP="$("$BB" mktemp \
+        "$PROBE/var/lib/odroid-backup/.physical-result.XXXXXX")" ||
+        exit 1
+
+    trap '"$BB" rm -f -- "$TEMP"' EXIT
+
+    printf '%s\n' \
+        "BACKUP_ID=$RESTORE_ID" \
+        "MANIFEST_SHA256=$RESTORE_DIGEST" \
+        'OPERATION=RESTORE_WRITE' \
+        'STATUS=SUCCESS' \
+        'EXIT_CODE=0' > "$TEMP" || exit 1
+
+    "$BB" chmod 0600 "$TEMP" || exit 1
+    "$BB" mv -f "$TEMP" "$RESULT" || exit 1
+    "$BB" sync || exit 1
+)
+
+run_physical_restore_request()
+{
+    RESTORE_AUTH="${OPERATION#RESTORE_WRITE:}"
+    RESTORE_ID="${RESTORE_AUTH%%:*}"
+    RESTORE_DIGEST="${RESTORE_AUTH#*:}"
+
+    if [ ! -x "$RESTORE_ENGINE" ]; then
+        log "Physical restore runtime missing; request retained."
+        return 0
+    fi
+
+    if [ -e "$RESTORE_HANDOFF" ] || [ -L "$RESTORE_HANDOFF" ]; then
+        stop_unsafe "Unexpected existing physical authorization"
+    fi
+
+    is_offline ||
+        stop_unsafe "Target mounted before physical request consumption"
+
+    if ! "$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+        "$ROOT_PARTITION" "$PROBE"
+    then
+        log "Cannot mount request filesystem; physical restore skipped."
+        return 0
+    fi
+
+    HANDOFF_TEMP=""
+    RESTORE_CONSUMED=0
+
+    CURRENT="$(
+        state_is_safe &&
+        . "$REQUEST_LIBRARY" &&
+        classify_operation_request "$PROBE/var/lib/odroid-backup" 0
+    )" || CURRENT=INVALID
+
+    if [ "$CURRENT" = "$OPERATION" ]; then
+        HANDOFF_TEMP="$("$BB" mktemp \
+            "${RESTORE_HANDOFF}.XXXXXX")" || HANDOFF_TEMP=""
+
+        if [ -n "$HANDOFF_TEMP" ] &&
+           (
+               umask 077
+               printf 'RESTORE_WRITE_V1:%s:%s\n' \
+                   "$RESTORE_ID" "$RESTORE_DIGEST" > "$HANDOFF_TEMP"
+           ) &&
+           "$BB" chmod 0600 "$HANDOFF_TEMP" &&
+           "$BB" rm -- "$PROBE/var/lib/odroid-backup/restore-request" &&
+           "$BB" sync
+        then
+            RESTORE_CONSUMED=1
+        fi
+    fi
+
+    "$BB" umount "$PROBE" ||
+        stop_unsafe "Cannot unmount physical request filesystem"
+
+    is_offline ||
+        stop_unsafe "Target remains mounted after request processing"
+
+    if [ "$RESTORE_CONSUMED" -ne 1 ]; then
+        if [ -n "$HANDOFF_TEMP" ]; then
+            "$BB" rm -f -- "$HANDOFF_TEMP"
+        fi
+
+        log "Physical request consumption failed; restore not started."
+        return 0
+    fi
+
+    "$BB" mv "$HANDOFF_TEMP" "$RESTORE_HANDOFF" ||
+        stop_unsafe "Cannot publish one-shot RAM authorization"
+
+    log "Starting authorized physical restore: $RESTORE_ID"
+
+    RESTORE_RC=0
+
+    "$BB" ash "$RESTORE_ENGINE" apply-authorized ||
+        RESTORE_RC=$?
+
+    # From this point onward normal boot must never resume.
+
+    if [ "$RESTORE_RC" -ne 0 ]; then
+        finalize_physical_restore "$RESTORE_RC"
+    fi
+
+    [ ! -e "$RESTORE_HANDOFF" ] &&
+    [ ! -L "$RESTORE_HANDOFF" ] ||
+        stop_unsafe "Physical authorization was not consumed"
+
+    is_offline ||
+        stop_unsafe "Target mounted after physical restore"
+
+    "$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+        "$ROOT_PARTITION" "$PROBE" ||
+        stop_unsafe "Cannot mount restored filesystem for result"
+
+    RESULT_SAVED=0
+
+    if persist_physical_restore_success; then
+        RESULT_SAVED=1
+    fi
+
+    "$BB" umount "$PROBE" ||
+        stop_unsafe "Cannot unmount restored result filesystem"
+
+    [ "$RESULT_SAVED" -eq 1 ] ||
+        stop_unsafe "Cannot persist physical restore success"
+
+    log "Persistent physical restore result saved: $RESTORE_ID"
+
+    finalize_physical_restore 0
+}
+
+# ODROID_BOOT_DISPATCH_V1
+OPERATION=INVALID
+
+if state_is_safe &&
+   [ -f "$REQUEST_LIBRARY" ] &&
+   [ ! -L "$REQUEST_LIBRARY" ] &&
+   [ "$("$BB" stat -c '%u:%a' "$REQUEST_LIBRARY")" = "0:644" ]
+then
+    if OPERATION="$(
+        . "$REQUEST_LIBRARY" &&
+        classify_operation_request "$PROBE/var/lib/odroid-backup" 0
+    )"; then
+        :
+    else
+        OPERATION=INVALID
+    fi
+fi
+
+if request_is_safe; then
+    REQUEST_VALUE="$("$BB" cat "$REQUEST" 2>/dev/null)"
+fi
+
+"$BB" umount "$PROBE" ||
+    stop_unsafe "Unable to unmount read-only probe"
+
+case "$OPERATION" in
+    NONE)
+        exit 0
+        ;;
+    BACKUP:*)
+        valid_request "$REQUEST_VALUE" || exit 0
+        [ "$OPERATION" = "BACKUP:${REQUEST_VALUE#BACKUP_V2:}" ] ||
+            exit 0
+        ;;
+    RESTORE_WRITE:*)
+        run_physical_restore_request
+        exit 0
+        ;;
+    RESTORE:*)
+        RESTORE_ID="${OPERATION#RESTORE:}"
+
+        if [ ! -x "$RESTORE_ENGINE" ]; then
+            log "Restore runtime missing; operation skipped."
+            exit 0
+        fi
+
+        is_offline ||
+            stop_unsafe "Root mounted before restore preflight"
+
+        if ! "$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+            "$ROOT_PARTITION" "$PROBE"
+        then
+            log "Cannot consume restore request; operation skipped."
+            exit 0
+        fi
+
+        RESTORE_CONSUMED=0
+
+        CURRENT="$(
+            state_is_safe &&
+            . "$REQUEST_LIBRARY" &&
+            classify_operation_request "$PROBE/var/lib/odroid-backup" 0
+        )" || CURRENT=INVALID
+
+        if [ "$CURRENT" = "$OPERATION" ] &&
+           persist_restore_result RUNNING NA &&
+           "$BB" rm -- "$PROBE/var/lib/odroid-backup/restore-request" &&
+           "$BB" sync
+        then
+            RESTORE_CONSUMED=1
+        fi
+
+        "$BB" umount "$PROBE" ||
+            stop_unsafe "Unable to unmount restore request filesystem"
+
+        is_offline ||
+            stop_unsafe "Root mounted after restore request consumption"
+
+        if [ "$RESTORE_CONSUMED" -ne 1 ]; then
+            log "Restore request consumption failed."
+            exit 0
+        fi
+
+        log "Starting read-only restore preflight: $RESTORE_ID"
+
+        RESTORE_RC=0
+        "$BB" ash "$RESTORE_ENGINE" check "$RESTORE_ID" ||
+            RESTORE_RC=$?
+
+        is_offline ||
+            stop_unsafe "Unexpected root mount after restore preflight"
+
+        RESTORE_STATUS=FAILED
+        [ "$RESTORE_RC" -ne 0 ] || RESTORE_STATUS=SUCCESS
+
+        if "$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+            "$ROOT_PARTITION" "$PROBE"
+        then
+            if persist_restore_result "$RESTORE_STATUS" "$RESTORE_RC"; then
+                log "Persistent restore result saved: $RESTORE_STATUS ($RESTORE_ID)"
+            else
+                log "ERROR: Could not persist final restore result."
+            fi
+
+            "$BB" umount "$PROBE" ||
+                stop_unsafe "Unable to unmount restore result filesystem"
+        else
+            log "ERROR: Cannot mount root to persist restore result."
+        fi
+
+        is_offline ||
+            stop_unsafe "Root mounted after restore result update"
+
+        log "Restore preflight exit status: $RESTORE_RC"
+        log "Physical restoration disabled. Continuing normal boot."
+        exit 0
+        ;;
+    *)
+        log "Invalid or conflicting operation requests; skipped."
+        exit 0
+        ;;
+esac
+
+REQUEST_ID="${REQUEST_VALUE#BACKUP_V2:}"
+ODROID_REQUEST_ID="$REQUEST_ID"
+export ODROID_REQUEST_ID
+
+log "One-shot backup request detected."
+
+# Consume the request before starting the offline backup.
+if ! "$BB" mount \
+    -t ext4 \
+    -o rw,nosuid,nodev,noexec \
+    "$ROOT_PARTITION" "$PROBE"
+then
+    log "Cannot consume request; backup skipped."
+    exit 0
+fi
+
+CONSUMED=0
+
+CURRENT="$(
+    state_is_safe &&
+    . "$REQUEST_LIBRARY" &&
+    classify_operation_request "$PROBE/var/lib/odroid-backup" 0
+)" || CURRENT=INVALID
+
+if [ "$CURRENT" = "$OPERATION" ] &&
+   request_is_safe &&
+   [ "$("$BB" cat "$REQUEST")" = "$REQUEST_VALUE" ]
+then
+    if persist_result RUNNING NA &&
+       "$BB" rm -- "$REQUEST" &&
+       "$BB" sync
+    then
+        CONSUMED=1
+    fi
+fi
+
+"$BB" umount "$PROBE" ||
+    stop_unsafe "Unable to unmount root filesystem"
+
+if [ "$CONSUMED" -ne 1 ]; then
+    log "Request consumption failed; backup skipped."
+    exit 0
+fi
+
+if ! is_offline; then
+    stop_unsafe "Root device still mounted"
+fi
+
+log "Request consumed. Root filesystem is offline."
+
+RC=0
+"$BB" sh "$ENGINE" run || RC=$?
+
+if [ "$RC" -eq 0 ]; then
+    log "Offline backup completed successfully."
+else
+    log "Offline backup failed with status $RC."
+fi
+
+if ! is_offline; then
+    stop_unsafe "Unexpected root mount after backup"
+fi
+
+STATUS=FAILED
+[ "$RC" -ne 0 ] || STATUS=SUCCESS
+
+if "$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+    "$ROOT_PARTITION" "$PROBE"
+then
+    if persist_result "$STATUS" "$RC"; then
+        log "Persistent result saved: $STATUS ($REQUEST_ID)"
+    else
+        log "ERROR: Could not persist final backup result."
+    fi
+
+    "$BB" umount "$PROBE" ||
+        stop_unsafe "Unable to unmount result filesystem"
+else
+    log "ERROR: Cannot mount root to persist backup result."
+fi
+
+is_offline ||
+    stop_unsafe "Root filesystem still mounted after result update"
+
+"$BB" sync
+
+# Continue normal boot after the one-shot operation.
+log "Continuing normal DietPi boot."
+exit 0

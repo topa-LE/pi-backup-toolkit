@@ -1,8 +1,14 @@
+<!-- PI_BACKUP_TOOLKIT_HERO_BEGIN -->
+<p align="center">
+  <img src="docs/assets/pi-backup-toolkit-hero.webp" width="837" alt="Pi Backup Toolkit - Offline Backup and Restore - AI-generated illustration">
+</p>
+<!-- PI_BACKUP_TOOLKIT_HERO_END -->
+
 <div align="center">
 
 # 🥧 Pi Backup Toolkit
 
-### Reliable Offline System Backups for Raspberry Pi
+### Offline System Backup and Restore for Raspberry Pi and ODROID-C2
 
 A portable, repository-based backup toolkit for Raspberry Pi and ARM Linux systems.
 Designed for offline partition imaging, verified backups and controlled restoration.
@@ -16,23 +22,40 @@ Designed for offline partition imaging, verified backups and controlled restorat
   <img src="https://img.shields.io/badge/Integrity-SHA--256-success" alt="SHA-256">
 </p>
 
-[Features](#-features) ·
-[Architecture](#-architecture) ·
-[Installation](#-installation) ·
-[Configuration](#-configuration) ·
-[Usage](#-usage) ·
-[Restore](#-restoration) ·
-[Safety](#-backup-safety)
+<table width="837">
+<tr>
+<td width="279" align="center"><a href="#overview"><img src="docs/assets/navigation/pi-toolkit-overview.svg" width="279" alt="Overview"/></a></td>
+<td width="279" align="center"><a href="#features"><img src="docs/assets/navigation/pi-toolkit-features.svg" width="279" alt="Features"/></a></td>
+<td width="279" align="center"><a href="#architecture"><img src="docs/assets/navigation/pi-toolkit-architecture.svg" width="279" alt="Architecture"/></a></td>
+</tr>
+<tr>
+<td width="279" align="center"><a href="#installation"><img src="docs/assets/navigation/pi-toolkit-installation.svg" width="279" alt="Installation"/></a></td>
+<td width="279" align="center"><a href="#configuration"><img src="docs/assets/navigation/pi-toolkit-configuration.svg" width="279" alt="Configuration"/></a></td>
+<td width="279" align="center"><a href="#usage"><img src="docs/assets/navigation/pi-toolkit-usage.svg" width="279" alt="Usage"/></a></td>
+</tr>
+<tr>
+<td width="279" align="center"><a href="#restoration"><img src="docs/assets/navigation/pi-toolkit-restoration.svg" width="279" alt="Restoration"/></a></td>
+<td width="279" align="center"><a href="#odroid-c2"><img src="docs/assets/navigation/pi-toolkit-odroid-c2.svg" width="279" alt="ODROID-C2"/></a></td>
+<td width="279" align="center"><a href="#backup-safety"><img src="docs/assets/navigation/pi-toolkit-backup-safety.svg" width="279" alt="Backup Safety"/></a></td>
+</tr>
+<tr>
+<td width="279" align="center"><a href="#repository-structure"><img src="docs/assets/navigation/pi-toolkit-repository-structure.svg" width="279" alt="Repository"/></a></td>
+<td width="279" align="center"><a href="#validation-status"><img src="docs/assets/navigation/pi-toolkit-validation-status.svg" width="279" alt="Validation"/></a></td>
+<td width="279" align="center"><a href="#development"><img src="docs/assets/navigation/pi-toolkit-development.svg" width="279" alt="Development"/></a></td>
+</tr>
+</table>
 
 </div>
 
 ---
 
+<a name="overview"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/overview.svg" alt="Overview" width="837">
 </p>
 
-Pi Backup Toolkit provides a centralized solution for creating and managing offline system backups of Raspberry Pi devices.
+Pi Backup Toolkit provides offline system backup and recovery for supported Raspberry Pi and ODROID-C2 systems. The ODROID-C2 physical restore has passed a real hardware test; Raspberry Pi physical restore validation remains in development.
 
 Unlike conventional file-based backups, the toolkit operates outside the running operating system.
 
@@ -41,6 +64,8 @@ The Raspberry Pi boots into a dedicated initramfs environment, allowing its boot
 Backup images are compressed, checksummed and stored on a network backup destination.
 
 The project is developed as a portable Git repository. Each installation maintains its own host configurations and SSH credentials outside the shared project code.
+
+<a name="features"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/features.svg" alt="Features" width="837">
@@ -98,11 +123,13 @@ The project is developed as a portable Git repository. Each installation maintai
 </tr>
 </table>
 
+<a name="architecture"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/architecture.svg" alt="Architecture" width="837">
 </p>
 
-The toolkit consists of three main components:
+The toolkit separates shared management utilities from platform-specific offline backup and restore implementations:
 
 <table width="837" style="width:837px;table-layout:fixed;text-align:left;">
 <colgroup>
@@ -119,7 +146,15 @@ The toolkit consists of three main components:
 </tr>
 <tr>
 <td width="261" align="left">lib/raspberry-offline/</td>
-<td width="576" align="left">Central backup engine and initramfs integration</td>
+<td width="576" align="left">Raspberry Pi backup engine and initramfs integration</td>
+</tr>
+<tr>
+<td width="261" align="left">lib/odroid-offline/</td>
+<td width="576" align="left">ODROID-C2 offline backup, restore engine and request validation</td>
+</tr>
+<tr>
+<td width="261" align="left">scripts/odroid-local/</td>
+<td width="576" align="left">ODROID-C2 host-local installation and operator utilities</td>
 </tr>
 <tr>
 <td width="261" align="left">config/</td>
@@ -136,6 +171,8 @@ The toolkit consists of three main components:
        alt="Raspberry Pi offline backup workflow"
        width="837">
 </p>
+
+<a name="requirements"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/requirements.svg" alt="Requirements" width="837">
@@ -157,6 +194,8 @@ The toolkit consists of three main components:
 - Partclone and Zstandard support in the backup environment
 - Network access to an NFS backup destination
 
+<a name="installation"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/installation.svg" alt="Installation" width="837">
 </p>
@@ -177,6 +216,8 @@ Run the installer:
 The installer checks the required commands and project structure, creates the local workstation configuration and verifies executable permissions.
 
 No personal SSH credentials or host configurations are included in the repository.
+
+<a name="configuration"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/configuration.svg" alt="Configuration" width="837">
@@ -233,6 +274,8 @@ lib/raspberry-offline/templates/host.conf.example
 
 It defines the storage devices, network interface, backup mount, NFS destination and backup parameters.
 
+<a name="usage"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/usage.svg" alt="Usage" width="837">
 </p>
@@ -275,6 +318,8 @@ The main entry point is `backup-host`.
 ./bin/backup-retention example-linux-host
 ```
 
+<a name="restoration"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/restoration.svg" alt="Restoration" width="837">
 </p>
@@ -300,6 +345,8 @@ The restoration process includes:
 **WARNING:** Restoration overwrites the selected target disk. Always verify the target device and backup before confirming a restore operation.
 
 A successful backup does not automatically prove successful restoration. Full restore validation requires an actual restore and subsequent boot test.
+
+<a name="backup-safety"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/backup-safety.svg" alt="Backup Safety" width="837">
@@ -344,6 +391,8 @@ The toolkit uses several mechanisms to protect backup integrity:
 
 Incomplete backups are not treated as valid completed backups.
 
+<a name="repository-structure"></a>
+
 <p align="center">
   <img src="docs/assets/section-headers/repository-structure.svg" alt="Repository Structure" width="837">
 </p>
@@ -381,6 +430,64 @@ pi-backup-toolkit/
 ├── .gitignore
 └── README.md
 ```
+
+<!-- ODROID_C2_README_V1_BEGIN -->
+
+<a name="odroid-c2"></a>
+
+## ODROID-C2 Offline Backup and Restore
+
+<p align="center">
+  <a href="docs/odroid-c2/offline-backup-restore.md">
+    <img src="docs/odroid-c2/assets/odroid-c2-hero.svg" width="837" alt="ODROID-C2 offline backup and restore">
+  </a>
+</p>
+
+The native ODROID-C2 implementation supports the tested
+single-partition EXT4 microSD layout with a reserved disk boot area.
+
+<table width="837">
+<tr>
+<th width="261" align="left">Feature</th>
+<th width="576" align="left">Status</th>
+</tr>
+<tr>
+<td width="261" align="left">Offline backup</td>
+<td width="576" align="left">Verified</td>
+</tr>
+<tr>
+<td width="261" align="left">Native ARM64 initramfs</td>
+<td width="576" align="left">Verified</td>
+</tr>
+<tr>
+<td width="261" align="left">NAS backup integrity</td>
+<td width="576" align="left">7/7 checksums verified</td>
+</tr>
+<tr>
+<td width="261" align="left">Physical microSD restoration</td>
+<td width="576" align="left">Hardware tested successfully</td>
+</tr>
+<tr>
+<td width="261" align="left">Recovery duration</td>
+<td width="576" align="left">460 seconds in the recorded hardware test</td>
+</tr>
+<tr>
+<td width="261" align="left">Destructive restore authorization</td>
+<td width="576" align="left">Disabled by default</td>
+</tr>
+</table>
+
+Physical restoration was successfully validated on 28 December 2026
+without removing the installed microSD card.
+
+Explore the [ODROID-C2 architecture, safety mechanisms and operator guide](docs/odroid-c2/offline-backup-restore.md).
+
+The recorded validation is specific to the tested ODROID-C2 layout.
+It does not constitute a physical restore test on Raspberry Pi.
+
+<!-- ODROID_C2_README_V1_END -->
+
+<a name="validation-status"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/validation-status.svg" alt="Validation Status" width="837">
@@ -429,7 +536,9 @@ pi-backup-toolkit/
 </tr>
 </table>
 
-Validation status is documented in `lib/raspberry-offline/PROVEN.md`.
+Raspberry Pi validation is documented in `lib/raspberry-offline/PROVEN.md`. The separate ODROID-C2 hardware validation is described in the [ODROID-C2 documentation](docs/odroid-c2/offline-backup-restore.md).
+
+<a name="development"></a>
 
 <p align="center">
   <img src="docs/assets/section-headers/development.svg" alt="Development" width="837">

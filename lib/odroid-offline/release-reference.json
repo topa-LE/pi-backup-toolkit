@@ -1,0 +1,107 @@
+{
+  "architecture": "aarch64",
+  "backup_format_version": 2,
+  "initramfs": {
+    "bytes": 24019638,
+    "filename": "odroid-backup-initramfs-6.18.63-current-meson64.img",
+    "sha256": "cf2872c65bdc01f4735e701ac9457b2814c61434e696d62361d62a80056cda92"
+  },
+  "kernel": "6.18.63-current-meson64",
+  "known_limitations": [
+    "Production restore has not been tested.",
+    "Automatic backup retention is not enabled.",
+    "The automated installer is not complete.",
+    "DietPi login1 warnings were observed during reboot.",
+    "The tested NFS configuration uses soft mounts.",
+    "The initramfs is kernel and host configuration specific."
+  ],
+  "partition_layout": "single-ext4",
+  "platform": "odroid-c2",
+  "release_status": "production-backup-verified",
+  "schema_version": 1,
+  "source_sha256": {
+    "lib/odroid-offline/backup-engine.sh": "a9648b707f2333f157902bcf7f9a2d253d59957c1afae8bb2adea5bafb3c25c1",
+    "lib/odroid-offline/initramfs-tools/hooks/odroid_backup": "d5b432aaffd2c744092ff351520040cce532b975093407f3bd7fd4551c8dd96a",
+    "lib/odroid-offline/initramfs-tools/scripts/local-premount/odroid_backup": "d3bb4d63ff31180d6164a2fc39698cef1fdb05dff7ddc434e172db65ecd154d0",
+    "scripts/odroid-local/backup-local": "ef9ea10ae58e444fffe354d5368a0c03634bbe48d1b9bbd3c273ab8e53afdbb0"
+  },
+  "storage_type": "sd",
+  "test_date": "2026-12-26",
+  "tested_package_versions": {
+    "binutils": "2.44-3",
+    "busybox": "1:1.37.0-6+b9",
+    "coreutils": "9.7-3",
+    "fdisk": "2.41.5-0+deb13u1",
+    "initramfs-tools": "0.148.4",
+    "klibc-utils": "2.0.14-1",
+    "libgcc-s1": "14.2.0-19",
+    "nfs-common": "1:2.8.3-1",
+    "partclone": "0.3.36+repack-1",
+    "util-linux": "2.41.5-0+deb13u1",
+    "zstd": "1.5.7+dfsg-1+deb13u1"
+  },
+  "verification": {
+    "backup_checksum_validation": true,
+    "backup_id": "20261226-152539",
+    "compressed_image_bytes": 1223280335,
+    "exit_code": 0,
+    "installer_complete": false,
+    "partclone_validation": true,
+    "physical_disk_bytes": 15931539456,
+    "production_boot": true,
+    "production_offline_backup": true,
+    "production_restore": false,
+    "retention_enabled": false,
+    "size_reduction_percent": 92.32,
+    "ssh_reconnect_seconds": 457,
+    "synthetic_restore": true,
+    "zstandard_validation": true
+  },
+  "current_verified_release": {
+    "verification_date": "2026-12-26",
+    "platform": "odroid-c2",
+    "architecture": "aarch64",
+    "kernel_version": "6.18.63-current-meson64",
+    "image_name": "odroid-backup-initramfs-6.18.63-current-meson64.img",
+    "image_sha256": "6864d492635b67d8613f1fe67ca2fbf651b464e7598e17e323f2caa972818651",
+    "image_bytes": 24019641,
+    "package_sha256": "38d04dbcea99179ca7caf470356848f859594435dab0dee39521c86c6bd5d631",
+    "source_sha256": {
+      "lib/odroid-offline/backup-engine.sh": "a9648b707f2333f157902bcf7f9a2d253d59957c1afae8bb2adea5bafb3c25c1",
+      "lib/odroid-offline/initramfs-tools/hooks/odroid_backup": "d5b432aaffd2c744092ff351520040cce532b975093407f3bd7fd4551c8dd96a",
+      "lib/odroid-offline/initramfs-tools/scripts/local-premount/odroid_backup": "d3bb4d63ff31180d6164a2fc39698cef1fdb05dff7ddc434e172db65ecd154d0",
+      "scripts/odroid-local/backup-local": "ef9ea10ae58e444fffe354d5368a0c03634bbe48d1b9bbd3c273ab8e53afdbb0",
+      "scripts/odroid-local/install-local.sh": "13716a945708c88925cf725a91a525b2c0c86cef931ca0237160998198f96ade",
+      "scripts/odroid-local/check-dependencies.sh": "9c1e1f5f708a3a969c65f74ec476f306664e94fe79f210c734367268842ac744",
+      "lib/odroid-offline/dependencies.conf": "1c2d23fb235de947fb5fc7c13fb9e1c81d042f5d0f6e845a4dd4f3e814e6eb78"
+    },
+    "verification": {
+      "native_build": true,
+      "package_validation": true,
+      "installer_activation": true,
+      "executed_installer_rollback": true,
+      "production_boot": true,
+      "production_offline_backup": true,
+      "independent_nas_checksums": true,
+      "independent_partclone_check": true,
+      "production_services_recovered": true,
+      "backup_id_utc": "20261226-163121",
+      "disk_bytes": 15931539456,
+      "compressed_image_bytes": 1341795270,
+      "image_reduction_percent": 91.58,
+      "ssh_recovery_seconds": 483,
+      "total_test_seconds": 607
+    },
+    "limitations": {
+      "production_restore_verified": false,
+      "automatic_failure_rollback_tested": false,
+      "automatic_retention_enabled": false,
+      "missing_package_installation_path_tested": false,
+      "second_odroid_verified": false,
+      "storage_scope": "Single EXT4 partition on SD storage",
+      "network_scope": "DHCP and NFS 4.2",
+      "nfs_soft_mount": true,
+      "known_reboot_warning": "DietPi login1 alias conflict"
+    }
+  }
+}

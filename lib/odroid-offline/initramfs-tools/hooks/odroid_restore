@@ -1,0 +1,157 @@
+#!/bin/sh
+# ODROID-C2 offline restore initramfs hook.
+# Build-time integration only. No restore is started here.
+
+set -eu
+
+PREREQ=""
+
+prereqs()
+{
+    echo "$PREREQ"
+}
+
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+: "${verbose:=n}"
+
+export LC_ALL=C
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+
+SOURCE_DIR="${ODROID_RESTORE_SOURCE_DIR:-/opt/odroid-restore}"
+
+fail()
+{
+    echo "odroid_restore: ERROR: $*" >&2
+    exit 1
+}
+
+copy_tool()
+{
+    TOOL="$1"
+
+    TOOL_PATH="$(command -v "$TOOL")" ||
+        fail "Required tool missing: $TOOL"
+
+    [ -x "$TOOL_PATH" ] ||
+        fail "Tool is not executable: $TOOL_PATH"
+
+    copy_exec "$TOOL_PATH" ||
+        fail "Cannot copy tool: $TOOL"
+
+    echo "odroid_restore: copied $TOOL_PATH"
+}
+
+[ -n "${DESTDIR:-}" ] ||
+    fail "DESTDIR is not defined"
+
+[ -d "$DESTDIR" ] ||
+    fail "Initramfs destination does not exist"
+
+[ "$(uname -m)" = aarch64 ] ||
+    fail "Native ARM64 build required"
+
+[ -r /proc/device-tree/model ] ||
+    fail "Hardware model unavailable"
+
+grep -aq 'ODROID-C2' /proc/device-tree/model ||
+    fail "Unsupported hardware model"
+
+for FILE in host.conf restore-engine.sh restore-request.sh
+do
+    [ -f "$SOURCE_DIR/$FILE" ] ||
+        fail "Missing source file: $FILE"
+
+    [ ! -L "$SOURCE_DIR/$FILE" ] ||
+        fail "Symbolic link rejected: $FILE"
+done
+
+[ "$(stat -c '%u:%a' "$SOURCE_DIR/host.conf")" = "0:600" ] ||
+    fail "Unsafe host configuration permissions"
+
+for TOOL in \
+    busybox \
+    partclone.chkimg \
+    partclone.restore \
+    zstd \
+    sfdisk \
+    blkid \
+    blockdev \
+    sha256sum \
+    mount.nfs \
+    stat \
+    od \
+    truncate \
+    e2fsck \
+    mkfifo \
+    tee \
+    mktemp \
+    dd \
+    sync \
+    cat \
+    cmp \
+    rm \
+    mv \
+    chmod \
+    wc \
+    tr \
+    awk \
+    ls \
+    stat
+do
+    copy_tool "$TOOL"
+done
+
+GCC_RUNTIME="$(ldconfig -p | awk \
+    '$1 == "libgcc_s.so.1" && !found {print $NF; found=1}')"
+
+[ -n "$GCC_RUNTIME" ] ||
+    fail "GCC runtime library not found"
+
+[ -f "$GCC_RUNTIME" ] ||
+    fail "GCC runtime library missing"
+
+copy_exec "$GCC_RUNTIME" ||
+    fail "Cannot copy GCC runtime library"
+
+echo "odroid_restore: GCC runtime included"
+
+for FILE in /etc/netconfig /etc/protocols \
+    /etc/nfs.conf /etc/idmapd.conf
+do
+    if [ -f "$FILE" ]; then
+        if [ -e "$DESTDIR$FILE" ] || [ -L "$DESTDIR$FILE" ]; then
+            [ -f "$DESTDIR$FILE" ] || fail "Invalid configuration: $FILE"
+            [ ! -L "$DESTDIR$FILE" ] || fail "Symlink configuration: $FILE"
+            cmp -s "$FILE" "$DESTDIR$FILE" || fail "Configuration mismatch: $FILE"
+            echo "odroid_restore: configuration already present: $FILE"
+        else
+            copy_file config "$FILE"
+        fi
+    fi
+done
+
+manual_add_modules nfs
+manual_add_modules nfsv4
+
+mkdir -p \
+    "$DESTDIR/etc/odroid-backup" \
+    "$DESTDIR/usr/lib/odroid-restore" \
+    "$DESTDIR/var/log"
+
+install -m 0600 \
+    "$SOURCE_DIR/host.conf" \
+    "$DESTDIR/etc/odroid-backup/host.conf"
+
+install -m 0755 \
+    "$SOURCE_DIR/restore-engine.sh" \
+    "$DESTDIR/usr/lib/odroid-restore/restore-engine.sh"
+install -m 0644 "$SOURCE_DIR/restore-request.sh" "$DESTDIR/usr/lib/odroid-restore/restore-request.sh"
+
+echo "odroid_restore: restore runtime prepared"

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="279" height="88" viewBox="0 0 279 88" role="img">
+<title>Development</title>
+<rect x="3" y="3" width="273" height="82" rx="10" fill="#282D34" stroke="#41464E"/>
+<rect x="16" y="15" width="48" height="58" rx="8" fill="#343A44"/>
+<g transform="translate(24 28)" fill="none" stroke="#B39DDB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 7L2 16L10 25 M22 7L30 16L22 25 M19 3L13 29"/>
+</g>
+<text x="77" y="36" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#E1E6EB">Development</text>
+<text x="77" y="55" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#AAB4BF">Source and contributions</text>
+</svg>

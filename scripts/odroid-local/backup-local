@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Pi Backup Toolkit - ODROID-C2 local offline backup starter.
+# A one-shot request is consumed before the root filesystem is mounted.
+
+set -Eeuo pipefail
+umask 077
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+STATE="/var/lib/odroid-backup"
+REQUEST="$STATE/request"
+RESTORE_REQUEST="$STATE/restore-request"
+CONF="/opt/odroid-backup/host.conf"
+RELEASE="/opt/odroid-backup/release.conf"
+LOCK="/run/odroid-backup.lock"
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+usage() {
+    echo "Usage: backup-local --check"
+    echo "       backup-local --status"
+    echo "       backup-local --start"
+    echo "       backup-local --cancel"
+}
+
+require_root() {
+    [[ "$(id -u)" == 0 ]] ||
+        fail "Root privileges required."
+}
+
+safe_directory() {
+    local dir="$1"
+
+    [[ -d "$dir" && ! -L "$dir" ]] ||
+        fail "Unsafe directory: $dir"
+
+    [[ "$(stat -c '%u' "$dir")" == 0 ]] ||
+        fail "Directory must be owned by root: $dir"
+
+    local mode
+    mode="$(stat -c '%a' "$dir")"
+
+    (( (8#$mode & 0022) == 0 )) ||
+        fail "Directory is writable by other users: $dir"
+}
+
+check_state_path() {
+    safe_directory /var
+    safe_directory /var/lib
+
+    if [[ -e "$STATE" || -L "$STATE" ]]; then
+        safe_directory "$STATE"
+    fi
+
+    [[ ! -L "$REQUEST" ]] ||
+        fail "Request must not be a symbolic link."
+
+    if [[ -e "$REQUEST" ]]; then
+        [[ -f "$REQUEST" ]] ||
+            fail "Request is not a regular file."
+    fi
+}
+
+check_environment() {
+    local model active actual_uuid contents
+
+    require_root
+
+    model="$(tr -d '\000' < /proc/device-tree/model)"
+
+    [[ "$model" == *ODROID-C2* ]] ||
+        fail "Unsupported hardware model."
+
+    safe_directory /opt/odroid-backup
+
+    for file in "$CONF" "$RELEASE"; do
+        [[ -f "$file" && ! -L "$file" ]] ||
+            fail "Missing or unsafe configuration: $file"
+
+        [[ "$(stat -c '%u:%a' "$file")" == "0:600" ]] ||
+            fail "Configuration must be root-owned with mode 0600."
+    done
+
+    source "$CONF"
+    source "$RELEASE"
+
+    [[ "${PLATFORM:-}" == odroid-c2 ]] ||
+        fail "Platform mismatch."
+
+    [[ "$(hostname)" == "${HOSTNAME:?}" ]] ||
+        fail "Hostname mismatch."
+
+    [[ "$(uname -r)" == "${KERNEL_VERSION:?}" ]] ||
+        fail "Kernel version changed; rebuild required."
+
+    [[ "$(findmnt -no SOURCE /)" == "${ROOT_PARTITION:?}" ]] ||
+        fail "Unexpected root device."
+
+    actual_uuid="$(blkid -s UUID -o value "$ROOT_PARTITION")"
+
+    [[ "$actual_uuid" == "${ROOT_UUID:?}" ]] ||
+        fail "Root filesystem UUID mismatch."
+
+    [[ "${IMAGE_SHA256:-}" =~ ^[0-9a-f]{64}$ ]] ||
+        fail "Invalid release checksum."
+
+    [[ "${IMAGE_PATH:-}" == /boot/odroid-backup-initramfs-* ]] ||
+        fail "Invalid release image path."
+
+    [[ -f "$IMAGE_PATH" && ! -L "$IMAGE_PATH" ]] ||
+        fail "Release image missing."
+
+    active="$(readlink -f /boot/initrd.img)"
+
+    [[ "$active" == "$IMAGE_PATH" ]] ||
+        fail "ODROID backup initramfs is not active."
+
+    printf '%s  %s\n' "$IMAGE_SHA256" "$IMAGE_PATH" |
+        sha256sum -c -
+
+    contents="$(lsinitramfs "$IMAGE_PATH")"
+
+    for item in \
+        etc/odroid-backup/host.conf \
+        usr/lib/odroid-backup/backup-engine.sh \
+        scripts/local-premount/odroid_backup
+    do
+        grep -Fxq "$item" <<< "$contents" ||
+            fail "Missing initramfs component: $item"
+    done
+
+    check_state_path
+
+    echo "[OK] Hardware, kernel and active image verified."
+}
+
+show_status() {
+    require_root
+    check_state_path
+
+    if [[ -f "$REQUEST" ]]; then
+        local expected_bytes
+        expected_bytes="$(printf 'BACKUP_V2:00000000-000000\n' | wc -c)"
+
+        if [[ "$(stat -c '%u:%a' "$REQUEST")" == "0:600" ]] &&
+           [[ "$(stat -c '%s' "$REQUEST")" == "$expected_bytes" ]] &&
+           grep -Eq '^BACKUP_V2:[0-9]{8}-[0-9]{6}$' "$REQUEST"
+        then
+            echo "REQUEST_STATUS=PENDING"
+            echo "REQUEST_ID=$(cut -d: -f2 "$REQUEST")"
+        else
+            echo "REQUEST_STATUS=INVALID"
+            return 1
+        fi
+    else
+        echo "REQUEST_STATUS=NONE"
+    fi
+
+    local result="$STATE/last-result"
+
+    if [[ -e "$result" || -L "$result" ]]; then
+        [[ -f "$result" && ! -L "$result" ]] ||
+            fail "Unsafe result file."
+
+        [[ "$(stat -c '%u:%a' "$result")" == "0:600" ]] ||
+            fail "Unsafe result permissions."
+
+        [[ "$(stat -c '%s' "$result")" -le 256 ]] ||
+            fail "Unexpected result size."
+
+        echo "LAST_BACKUP_RESULT:"
+        cat "$result"
+    else
+        echo "LAST_BACKUP_RESULT=NONE"
+    fi
+
+    echo "NOTE: RUNNING without a pending request may indicate interruption."
+    echo "NOTE: Verify NAS completion marker and checksums independently."
+}
+
+cancel_request() {
+    require_root
+
+    exec 9>"$LOCK"
+    flock -n 9 || fail "Another backup command is running."
+
+    check_state_path
+
+    if [[ -f "$REQUEST" ]]; then
+        rm -- "$REQUEST"
+        sync
+        echo "[OK] Pending backup request cancelled."
+    else
+        echo "[OK] No pending request."
+    fi
+}
+
+start_backup() {
+    require_root
+
+    exec 9>"$LOCK"
+    flock -n 9 || fail "Another backup command is running."
+
+    check_environment
+
+    [[ ! -e "$REQUEST" && ! -L "$REQUEST" ]] ||
+        fail "A previous request is still pending."
+
+    [[ ! -e "$RESTORE_REQUEST" && ! -L "$RESTORE_REQUEST" ]] ||
+        fail "A restore request is pending."
+
+    mkdir -p -m 0700 "$STATE"
+    safe_directory "$STATE"
+
+    local temporary
+    temporary="$(mktemp "$STATE/.request.XXXXXX")"
+
+    trap 'rm -f -- "${temporary:-}"' RETURN
+
+    local request_id
+    request_id="$(date -u +%Y%m%d-%H%M%S)"
+
+    printf 'BACKUP_V2:%s\n' "$request_id" > "$temporary"
+    chmod 0600 "$temporary"
+
+    if ! ln -- "$temporary" "$REQUEST"; then
+        fail "Could not publish one-shot request."
+    fi
+
+    rm -- "$temporary"
+    trap - RETURN
+
+    sync
+
+    echo "BACKUP_ID=$request_id"
+    echo "[OK] One-shot offline backup request armed."
+    echo "Rebooting into the ODROID backup initramfs."
+
+    if ! systemctl reboot; then
+        rm -f -- "$REQUEST"
+        sync
+        fail "Reboot rejected; backup request removed."
+    fi
+}
+
+[[ "$#" -eq 1 ]] || {
+    usage
+    exit 64
+}
+
+case "$1" in
+    --check)
+        check_environment
+        ;;
+    --status)
+        show_status
+        ;;
+    --start)
+        start_backup
+        ;;
+    --cancel)
+        cancel_request
+        ;;
+    *)
+        usage
+        exit 64
+        ;;
+esac

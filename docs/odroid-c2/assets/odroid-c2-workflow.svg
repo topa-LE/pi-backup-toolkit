@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1012" height="500" viewBox="0 0 1012 500" role="img" aria-labelledby="title description">
+<title id="title">ODROID-C2 offline operation workflow</title>
+<desc id="description">Separate backup and restore paths with explicit safety gates.</desc>
+<defs><linearGradient id="background" x2="1" y2="1"><stop offset="0" stop-color="#343A44"/><stop offset="1" stop-color="#20252C"/></linearGradient></defs>
+<rect x="1" y="1" width="1010" height="498" rx="16" fill="url(#background)" stroke="#41464E"/>
+<text x="26" y="37" fill="#E1E6EB" font-size="23" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">OFFLINE BACKUP &amp; RESTORE</text>
+<text x="26" y="63" fill="#AAB4BF" font-size="13" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Request-driven execution before the root filesystem is mounted</text>
+<text x="26" y="100" fill="#528BC4" font-size="12" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">BACKUP WORKFLOW</text>
+<rect x="26" y="113" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(40 126)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2V15 M7 7A13 13 0 1 0 25 7"/></g>
+<text x="40" y="180" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Request</text>
+<text x="40" y="203" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Schedule backup</text>
+<path d="M204 168 L219 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M212 163 L219 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M212 173 L219 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="222" y="113" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(236 126)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M3 3H29V29H3Z M10 10H22V22H10Z M0 9H3 M0 16H3 M0 23H3 M29 9H32 M29 16H32 M29 23H32"/></g>
+<text x="236" y="180" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Initramfs</text>
+<text x="236" y="203" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Offline root</text>
+<path d="M400 168 L415 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M408 163 L415 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M408 173 L415 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="418" y="113" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(432 126)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M7 2H23L29 8V30H7Z M11 5V13 M15 5V13 M19 5V13 M23 8V13"/></g>
+<text x="432" y="180" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Capture</text>
+<text x="432" y="203" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Boot area + EXT4</text>
+<path d="M596 168 L611 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M604 163 L611 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M604 173 L611 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="614" y="113" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(628 126)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M3 3H29V13H3Z M3 19H29V29H3Z M7 8H9 M7 24H9 M15 8H25 M15 24H25"/></g>
+<text x="628" y="180" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">NAS</text>
+<text x="628" y="203" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Compressed image</text>
+<path d="M792 168 L807 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M800 163 L807 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M800 173 L807 168" stroke="#528BC4" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="810" y="113" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(824 126)" stroke="#528BC4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2A14 14 0 1 0 16 30A14 14 0 1 0 16 2 M8 16L14 22L24 10"/></g>
+<text x="824" y="180" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Complete</text>
+<text x="824" y="203" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">SHA-256 manifest</text>
+<text x="26" y="270" fill="#E6A34B" font-size="12" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">RESTORE WORKFLOW</text>
+<rect x="26" y="283" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(40 296)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2L29 7V17Q29 25 16 31Q3 25 3 17V7Z M9 16L14 21L23 11"/></g>
+<text x="40" y="350" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Authorize</text>
+<text x="40" y="373" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Plan + confirmation</text>
+<path d="M204 338 L219 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M212 333 L219 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M212 343 L219 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="222" y="283" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(236 296)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2V15 M7 7A13 13 0 1 0 25 7"/></g>
+<text x="236" y="350" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Initramfs</text>
+<text x="236" y="373" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Consume request</text>
+<path d="M400 338 L415 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M408 333 L415 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M408 343 L415 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="418" y="283" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(432 296)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M3 3H29V13H3Z M3 19H29V29H3Z M7 8H9 M7 24H9 M15 8H25 M15 24H25"/></g>
+<text x="432" y="350" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Validate NAS</text>
+<text x="432" y="373" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Read-only access</text>
+<path d="M596 338 L611 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M604 333 L611 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M604 343 L611 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="614" y="283" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(628 296)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M7 2H23L29 8V30H7Z M11 5V13 M15 5V13 M19 5V13 M23 8V13"/></g>
+<text x="628" y="350" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Restore SD</text>
+<text x="628" y="373" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">EXT4 + boot area</text>
+<path d="M792 338 L807 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M800 333 L807 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M800 343 L807 338" stroke="#E6A34B" stroke-width="2" stroke-linecap="round" fill="none"/>
+<rect x="810" y="283" width="176" height="112" rx="12" fill="#343A44" stroke="#41464E"/>
+<g transform="translate(824 296)" stroke="#E6A34B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2A14 14 0 1 0 16 30A14 14 0 1 0 16 2 M8 16L14 22L24 10"/></g>
+<text x="824" y="350" fill="#E1E6EB" font-size="14" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Verify &amp; boot</text>
+<text x="824" y="373" fill="#AAB4BF" font-size="10.5" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Persist result</text>
+<rect x="26" y="416" width="960" height="64" rx="10" fill="#282D34" stroke="#41464E"/>
+<g transform="translate(42 431)" stroke="#42B58C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 2L29 7V17Q29 25 16 31Q3 25 3 17V7Z M9 16L14 21L23 11"/></g>
+<text x="90" y="442" fill="#42B58C" font-size="15" font-weight="700" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Safety gates</text>
+<text x="90" y="463" fill="#AAB4BF" font-size="12" font-weight="400" text-anchor="start" font-family="Arial, Helvetica, sans-serif">Host identity  |  Storage geometry  |  Checksums  |  One-shot authorization  |  Offline filesystem</text>
+</svg>
