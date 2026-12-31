@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+#
+# Pi Backup Toolkit - Local Backup Status
+#
+# Verifies the completion marker produced by the existing
+# offline backup engine. Optional --verify checks all stored SHA-256 sums.
+#
+
+set -euo pipefail
+
+VERIFY=0
+case "${1:-}" in
+    "") ;;
+    --verify) VERIFY=1 ;;
+    *) echo "Usage: backup-status [--verify]" >&2; exit 2 ;;
+esac
+
+CONFIG="/opt/workstation-backup/host.conf"
+STATE_DIR="/var/lib/pi-backup-toolkit"
+RESULT_FILE="${STATE_DIR}/last-result"
+PENDING_FILE="${STATE_DIR}/pending-backup"
+
+fail()
+{
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] ||
+    fail "Root privileges required."
+
+[ -r "$CONFIG" ] ||
+    fail "Host configuration missing."
+
+[ -r "$RESULT_FILE" ] ||
+    fail "No finalized local backup found."
+
+BACKUP_ID="$(
+    sed -n 's/^BACKUP_ID=//p' "$RESULT_FILE" |
+    head -n 1
+)"
+
+[[ "$BACKUP_ID" =~ ^[0-9]{8}-[0-9]{6}$ ]] ||
+    fail "Invalid backup ID."
+
+[ ! -e "$PENDING_FILE" ] ||
+    fail "Backup finalization is still pending."
+
+# Read only the required configuration values.
+BACKUP_TARGET="$(
+    sed -n 's/^BACKUP_TARGET=//p' "$CONFIG" |
+    head -n 1
+)"
+
+BACKUP_MOUNT="$(
+    sed -n 's/^BACKUP_MOUNT=//p' "$CONFIG" |
+    head -n 1
+)"
+
+NFS_VERSION="$(
+    sed -n 's/^NFS_VERSION=//p' "$CONFIG" |
+    head -n 1
+)"
+
+[ -n "$BACKUP_TARGET" ] ||
+    fail "BACKUP_TARGET missing."
+
+[ -n "$BACKUP_MOUNT" ] ||
+    fail "BACKUP_MOUNT missing."
+
+[[ "$BACKUP_MOUNT" == /* ]] ||
+    fail "BACKUP_MOUNT must be absolute."
+
+case "$NFS_VERSION" in
+    4|4.1|4.2) ;;
+    *) fail "Unsupported NFS version." ;;
+esac
+
+command -v mount.nfs >/dev/null 2>&1 ||
+    fail "NFS client is missing."
+
+command -v findmnt >/dev/null 2>&1 ||
+    fail "findmnt is missing."
+
+MOUNTED_BY_US=0
+
+cleanup()
+{
+    if [ "$MOUNTED_BY_US" -eq 1 ]; then
+        umount "$BACKUP_MOUNT" ||
+            echo "WARNING: Could not unmount $BACKUP_MOUNT" >&2
+    fi
+}
+
+trap cleanup EXIT
+
+mkdir -p "$BACKUP_MOUNT"
+
+if findmnt -rn --mountpoint "$BACKUP_MOUNT" >/dev/null 2>&1; then
+    CURRENT_SOURCE="$(
+        findmnt -rn -o SOURCE --mountpoint "$BACKUP_MOUNT"
+    )"
+
+    [ "$CURRENT_SOURCE" = "$BACKUP_TARGET" ] ||
+        fail "Another filesystem is mounted at the backup mountpoint."
+else
+    echo "Connecting to NFS backup destination ..."
+
+    timeout 40 mount.nfs \
+        -o "ro,vers=${NFS_VERSION},proto=tcp" \
+        "$BACKUP_TARGET" \
+        "$BACKUP_MOUNT" ||
+        fail "NFS mount failed."
+
+    MOUNTED_BY_US=1
+fi
+
+FINAL_DIR="${BACKUP_MOUNT}/backup-${BACKUP_ID}"
+INCOMPLETE_DIR="${FINAL_DIR}.incomplete"
+MARKER="${FINAL_DIR}/BACKUP_COMPLETE"
+
+echo
+echo "=================================================="
+echo "             PI BACKUP TOOLKIT"
+echo "                BACKUP STATUS"
+echo "=================================================="
+echo
+echo "Backup ID: $BACKUP_ID"
+echo "Target:    $BACKUP_TARGET"
+echo
+
+if [ -f "$MARKER" ]; then
+    grep -Fxq "STATUS=COMPLETE" "$MARKER" ||
+        fail "Completion marker has invalid status."
+
+    grep -Fxq "BACKUP_ID=${BACKUP_ID}" "$MARKER" ||
+        fail "Completion marker has a different backup ID."
+
+    for FILE in \
+        boot.partclone.zst \
+        root.partclone.zst \
+        SHA256SUMS
+    do
+        [ -s "${FINAL_DIR}/${FILE}" ] ||
+            fail "Required backup file missing or empty: $FILE"
+    done
+
+    echo "[✓] Backup directory found."
+    echo "[✓] Boot image present."
+    echo "[✓] Root image present."
+    echo "[✓] SHA-256 manifest present."
+    echo "[✓] BACKUP_COMPLETE verified."
+    echo
+    if [ "$VERIFY" -eq 1 ]; then
+        command -v sha256sum >/dev/null 2>&1 ||
+            fail "sha256sum is unavailable."
+        echo
+        echo "Verifying all archived SHA-256 checksums ..."
+        (
+            cd "$FINAL_DIR"
+            sha256sum --check --status SHA256SUMS
+        ) || fail "SHA-256 verification failed."
+        echo "[✓] All SHA-256 checksums verified."
+    fi
+
+    echo "STATUS: COMPLETE"
+    echo "Restore status: NOT YET VERIFIED"
+elif [ -d "$INCOMPLETE_DIR" ]; then
+    echo "STATUS: INCOMPLETE"
+    echo "Backup directory: $INCOMPLETE_DIR"
+    exit 2
+else
+    echo "STATUS: FAILED OR NOT FOUND"
+    echo "No completed backup exists for this backup ID."
+    exit 3
+fi

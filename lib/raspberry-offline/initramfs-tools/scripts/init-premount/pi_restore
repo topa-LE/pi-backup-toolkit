@@ -1,0 +1,180 @@
+#!/bin/sh
+# Pi Backup Toolkit - Raspberry Pi one-shot restore startup.
+
+PREREQ=""
+
+case "${1:-}" in
+    prereqs)
+        echo "$PREREQ"
+        exit 0
+        ;;
+esac
+
+CMDLINE="$(cat /proc/cmdline)"
+
+case " $CMDLINE " in
+    *" pi_restore=1 "*) ;;
+    *) exit 0 ;;
+esac
+
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+BB="/bin/busybox"
+ENGINE="/usr/lib/workstation-backup/restore-engine.sh"
+CONF="/etc/workstation-backup/host.conf"
+
+BACKUP_ID=""
+PIN=""
+WRITE=0
+MOUNTED=0
+TARGET=""
+
+log()
+{
+    printf '[pi-restore-startup] %s\n' "$*"
+
+    if [ -w /dev/kmsg ]; then
+        printf '<6>PI_RESTORE: %s\n' "$*" > /dev/kmsg
+    fi
+}
+
+stop_unsafe()
+{
+    log "ERROR: $*"
+
+    if [ "$MOUNTED" -eq 1 ]; then
+        "$BB" sync
+        "$BB" umount "$TARGET" || true
+    fi
+
+    log "Automatic boot refused. Manual recovery required."
+
+    while :
+    do
+        "$BB" sleep 60
+    done
+}
+
+reboot_normal()
+{
+    "$BB" sync
+    "$BB" sleep 3
+    "$BB" reboot -f
+
+    stop_unsafe "Reboot did not complete"
+}
+
+for ARG in $CMDLINE
+do
+    case "$ARG" in
+        pi_restore_id=*)
+            BACKUP_ID="${ARG#pi_restore_id=}"
+            ;;
+        pi_restore_sha256=*)
+            PIN="${ARG#pi_restore_sha256=}"
+            ;;
+        pi_restore_write=1)
+            WRITE=1
+            ;;
+    esac
+done
+
+[ -x "$ENGINE" ] ||
+    stop_unsafe "Restore engine missing"
+
+if [ "$WRITE" -ne 1 ]; then
+    log "Starting read-only restore preflight"
+
+    # No physical restore is authorized in this branch.
+    # Return to normal boot after the read-only engine exits,
+    # including a rejected or unsuccessful preflight.
+    if "$BB" ash "$ENGINE" check "$BACKUP_ID" "$PIN"; then
+        log "RESTORE_PREFLIGHT_RESULT=PASS"
+    else
+        RC=$?
+        log "RESTORE_PREFLIGHT_RESULT=FAIL RC=$RC"
+    fi
+
+    reboot_normal
+fi
+
+log "Starting explicitly authorized offline restore"
+
+"$BB" ash "$ENGINE" restore "$BACKUP_ID" "$PIN" ||
+    stop_unsafe "Physical restore failed or was not authorized"
+
+log "Physical restore completed successfully"
+
+# Persist evidence only after both partitions were restored.
+# Never continue to normal boot after an incomplete restore.
+
+[ -f "$CONF" ] && [ ! -L "$CONF" ] ||
+    stop_unsafe "Configuration missing"
+
+. "$CONF"
+
+TARGET="$("$BB" mktemp -d /run/pi-restore-result.XXXXXXXX)" ||
+    stop_unsafe "Cannot create result mountpoint"
+
+"$BB" mount -t ext4 -o rw,nosuid,nodev,noexec \
+    "$ROOT_PARTITION" "$TARGET" ||
+    stop_unsafe "Cannot mount restored root filesystem"
+
+MOUNTED=1
+
+STATE="$TARGET/var/lib/pi-backup-toolkit"
+
+for DIRECTORY in \
+    "$TARGET/var" \
+    "$TARGET/var/lib" \
+    "$STATE"
+do
+    [ -d "$DIRECTORY" ] &&
+    [ ! -L "$DIRECTORY" ] &&
+    [ "$("$BB" stat -c %u "$DIRECTORY")" = 0 ] ||
+        stop_unsafe "Invalid restored state directory"
+done
+
+RESULT="$STATE/last-restore-result"
+
+[ ! -L "$RESULT" ] ||
+    stop_unsafe "Unsafe restore result path"
+
+if [ -e "$RESULT" ]; then
+    [ -f "$RESULT" ] ||
+        stop_unsafe "Invalid existing restore result"
+fi
+
+TEMP="$("$BB" mktemp "$STATE/.restore-result.XXXXXXXX")" ||
+    stop_unsafe "Cannot create restore result"
+
+{
+    printf 'RESTORE_STATUS=COMPLETE\n'
+    printf 'BACKUP_ID=%s\n' "$BACKUP_ID"
+    printf 'RESTORE_PIN_SHA256=%s\n' "$PIN"
+    printf 'ROOT_DEVICE=%s\n' "$ROOT_DEVICE"
+    printf 'BOOT_PARTITION=%s\n' "$BOOT_PARTITION"
+    printf 'ROOT_PARTITION=%s\n' "$ROOT_PARTITION"
+} > "$TEMP" ||
+    stop_unsafe "Cannot write restore result"
+
+"$BB" chmod 0600 "$TEMP" ||
+    stop_unsafe "Cannot protect restore result"
+
+"$BB" mv -f "$TEMP" "$RESULT" ||
+    stop_unsafe "Cannot finalize restore result"
+
+"$BB" sync ||
+    stop_unsafe "Cannot synchronize restored filesystem"
+
+"$BB" umount "$TARGET" ||
+    stop_unsafe "Cannot unmount restored filesystem"
+
+MOUNTED=0
+
+log "Restore result persisted"
+log "Returning to normal boot"
+
+reboot_normal

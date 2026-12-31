@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Read-only monitoring of an existing Raspberry Pi backup.
+set -Eeuo pipefail
+export LC_ALL=C
+
+usage() {
+    echo "Usage:"
+    echo "  backup-monitor MOUNT SOURCE HOST BACKUP_ID [--once]"
+    echo "  Default: watch every 5 seconds for up to 90 minutes."
+    echo "  This command does not start or stop a backup."
+}
+
+if [[ "${1:-}" = "--help" ]]; then
+    usage
+    exit 0
+fi
+
+if (( $# < 4 || $# > 5 )); then
+    usage >&2
+    exit 2
+fi
+
+MOUNT="$1"
+SOURCE="$2"
+HOST="$3"
+ID="$4"
+MODE="${5:-}"
+
+[[ "$MOUNT" = /* ]] || exit 2
+[[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*$ ]] || exit 2
+[[ "$ID" =~ ^[0-9]{8}-[0-9]{6}$ ]] || exit 2
+
+case "$MODE" in
+    ""|--once) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+ACTUAL="$(findmnt -rn -M "$MOUNT" -o SOURCE)"
+FSTYPE="$(findmnt -rn -M "$MOUNT" -o FSTYPE)"
+
+if [[ "$ACTUAL" != "$SOURCE" ]]; then
+    echo "ERROR: NAS mount source mismatch" >&2
+    exit 1
+fi
+
+case "$FSTYPE" in
+    nfs|nfs4) ;;
+    *) echo "ERROR: Not an NFS mount" >&2; exit 1 ;;
+esac
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+MONITOR="$SCRIPT_DIR/../../lib/raspberry-offline/backup-monitor.py"
+
+test -f "$MONITOR"
+
+BASE="$MOUNT/$HOST"
+
+if [[ -L "$BASE" || ! -d "$BASE" ]]; then
+    echo "ERROR: Backup host directory unavailable" >&2
+    exit 1
+fi
+
+ARGS=("$BASE" --base --backup-id "$ID")
+LIMIT=30
+
+if [[ "$MODE" != "--once" ]]; then
+    ARGS+=(--watch --interval 5)
+    LIMIT=5400
+fi
+
+echo "NAS source: $SOURCE"
+echo "Backup host: $HOST"
+echo "Read-only monitoring; backup process is independent."
+
+set +e
+timeout --foreground --kill-after=5s "${LIMIT}s" \
+    python3 -B "$MONITOR" "${ARGS[@]}"
+RC=$?
+set -e
+
+case "$RC" in
+    0)
+        echo "Monitoring finished."
+        ;;
+    124|137)
+        echo "Monitoring time limit reached." >&2
+        echo "Backup completion is not confirmed." >&2
+        ;;
+    130)
+        echo "Monitoring interrupted by operator." >&2
+        ;;
+    *)
+        echo "Monitoring failed (RC=$RC)." >&2
+        ;;
+esac
+
+exit "$RC"

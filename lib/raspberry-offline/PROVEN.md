@@ -25,11 +25,39 @@ Verified functionality:
 ## Current validation level
 
     BACKUP_STATUS=VERIFIED
-    RESTORE_STATUS=NOT_YET_VERIFIED
+    EXTERNAL_RESTORE_STATUS=VERIFIED
+    AUTOMATIC_OFFLINE_RESTORE_STATUS=EXPERIMENTAL
+    LIVE_MONITORING_STATUS=ACCEPTANCE_PENDING
 
 A successful backup alone does not prove restore capability.
-The method remains RESTORE_STATUS=NOT_YET_VERIFIED until an actual
-restore onto another storage device has been completed and boot-tested.
+
+## Physical hardware restoration
+
+On 29 December 2026, a Raspberry Pi 3 system was restored
+externally from a backup of a 64 GB SSD to a 32 GB SSD.
+
+The recorded validation included:
+
+- Backup checksum verification.
+- Partition geometry adjustment.
+- Boot and root partition restoration.
+- Full restored root image readback verification.
+- Filesystem checks and partition identity verification.
+- Successful normal system boot from the restored SSD.
+
+A new standalone offline backup of the restored system
+was completed and independently verified on 30 December 2026.
+
+This hardware test validates the external recovery workflow,
+not the automatic in-place restore implementation.
+
+## Current limitations
+
+- Automatic in-place offline restore has not passed hardware acceptance.
+- Adaptive restore utilities are not an integrated unattended restore workflow.
+- Monitoring has been tested against completed backup telemetry.
+- Live monitoring acceptance remains pending.
+- Validation is specific to the tested hardware and storage layout.
 
 ## Local validation evidence
 

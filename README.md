@@ -55,7 +55,7 @@ Designed for offline partition imaging, verified backups and controlled restorat
   <img src="docs/assets/section-headers/overview.svg" alt="Overview" width="837">
 </p>
 
-Pi Backup Toolkit provides offline system backup and recovery for supported Raspberry Pi and ODROID-C2 systems. The ODROID-C2 physical restore has passed a real hardware test; Raspberry Pi physical restore validation remains in development.
+Pi Backup Toolkit provides offline system backup and recovery for supported Raspberry Pi and ODROID-C2 systems. Physical restoration has passed hardware tests on both ODROID-C2 and Raspberry Pi. The Raspberry Pi test used external restoration to a smaller SSD followed by a successful system boot.
 
 Unlike conventional file-based backups, the toolkit operates outside the running operating system.
 
@@ -116,6 +116,7 @@ The project is developed as a portable Git repository. Each installation maintai
 - Multiple host configurations
 - SSH-based remote management
 - Backup status inspection
+- Optional backup progress monitoring
 - Retention management
 - Controlled restore operations
 
@@ -146,7 +147,7 @@ The toolkit separates shared management utilities from platform-specific offline
 </tr>
 <tr>
 <td width="261" align="left">lib/raspberry-offline/</td>
-<td width="576" align="left">Raspberry Pi backup engine and initramfs integration</td>
+<td width="576" align="left">Raspberry Pi backup engine, monitoring and restore components</td>
 </tr>
 <tr>
 <td width="261" align="left">lib/odroid-offline/</td>
@@ -346,6 +347,22 @@ The restoration process includes:
 
 A successful backup does not automatically prove successful restoration. Full restore validation requires an actual restore and subsequent boot test.
 
+### Raspberry Pi standalone operation
+
+The host-local backup implementation runs directly on the
+Raspberry Pi without requiring a separate build workstation.
+
+- [Standalone installation and operator guide](scripts/raspberry-local/README.md)
+- [Backup monitoring and progress display](scripts/raspberry-local/MONITORING.md)
+- [Hardware validation and restore limitations](lib/raspberry-offline/PROVEN.md)
+
+The tested external restore workflow successfully recovered
+a Raspberry Pi 3 system onto a smaller SSD.
+
+The automatic in-place offline restore implementation remains
+experimental and has not passed end-to-end hardware acceptance.
+Do not use it as an unattended production recovery procedure.
+
 <a name="backup-safety"></a>
 
 <p align="center">
@@ -413,16 +430,20 @@ pi-backup-toolkit/
 │       └── toolkit.conf.example
 │
 ├── lib/
-│   └── raspberry-offline/
-│       ├── backup-engine.sh
-│       ├── METHOD.conf
-│       ├── PROVEN.md
-│       ├── initramfs-tools/
-│       ├── reference/
-│       └── templates/
+│   ├── raspberry-offline/
+│   │   ├── backup-engine.sh
+│   │   ├── backup-monitor.py
+│   │   ├── restore-engine.sh
+│   │   ├── PROVEN.md
+│   │   ├── initramfs-tools/
+│   │   ├── reference/
+│   │   └── templates/
+│   └── odroid-offline/
 │
 ├── scripts/
-│   └── install.sh
+│   ├── install.sh
+│   ├── raspberry-local/
+│   └── odroid-local/
 │
 ├── systemd/
 │   └── workstation-backup-diagnostics.service.example
@@ -527,16 +548,24 @@ It does not constitute a physical restore test on Raspberry Pi.
 <td width="576" align="left">Verified</td>
 </tr>
 <tr>
-<td width="261" align="left">Restoration implementation</td>
-<td width="576" align="left">Not yet fully verified</td>
+<td width="261" align="left">Raspberry Pi external restore</td>
+<td width="576" align="left">Hardware tested successfully</td>
 </tr>
 <tr>
-<td width="261" align="left">Full restore and boot test</td>
-<td width="576" align="left">Pending</td>
+<td width="261" align="left">Raspberry Pi restore and boot test</td>
+<td width="576" align="left">Passed using external restoration</td>
+</tr>
+<tr>
+<td width="261" align="left">Automatic in-place restore</td>
+<td width="576" align="left">Experimental; acceptance pending</td>
+</tr>
+<tr>
+<td width="261" align="left">Backup monitoring</td>
+<td width="576" align="left">Completed backup validated; live acceptance pending</td>
 </tr>
 </table>
 
-Raspberry Pi validation is documented in `lib/raspberry-offline/PROVEN.md`. The separate ODROID-C2 hardware validation is described in the [ODROID-C2 documentation](docs/odroid-c2/offline-backup-restore.md).
+Raspberry Pi validation is documented in the [hardware validation report](lib/raspberry-offline/PROVEN.md). The separate ODROID-C2 hardware validation is described in the [ODROID-C2 documentation](docs/odroid-c2/offline-backup-restore.md).
 
 <a name="development"></a>
 

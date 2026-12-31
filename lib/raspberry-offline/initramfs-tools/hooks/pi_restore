@@ -1,0 +1,92 @@
+#!/bin/sh
+# Pi Backup Toolkit - Raspberry Pi restore runtime hook.
+
+set -eu
+
+PREREQ="workstation_backup workstation_runtime_libs"
+
+case "${1:-}" in
+    prereqs)
+        echo "$PREREQ"
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+: "${verbose:=n}"
+
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+SOURCE="${PI_RESTORE_SOURCE_DIR:-/opt/workstation-backup}"
+
+for FILE in restore-engine.sh restore-verify.sh restore-diagnostics.sh
+do
+    [ -f "$SOURCE/$FILE" ] &&
+    [ ! -L "$SOURCE/$FILE" ] || {
+        echo "pi_restore: missing source: $FILE" >&2
+        exit 1
+    }
+done
+
+for TOOL in \
+    partclone.restore \
+    partclone.chkimg \
+    zstd \
+    sfdisk \
+    blkid \
+    blockdev \
+    sha256sum \
+    mount.nfs \
+    stat \
+    cmp \
+    od \
+    dd \
+    tr \
+    awk \
+    grep \
+    ln \
+    mktemp \
+    chmod \
+    rm \
+    sync \
+    id
+do
+    # Resolve external executable files, not shell applets.
+    EXEC=""
+    for TOOL_DIR in /usr/sbin /usr/bin /sbin /bin
+    do
+        if [ -f "$TOOL_DIR/$TOOL" ] &&
+           [ -x "$TOOL_DIR/$TOOL" ]; then
+            EXEC="$TOOL_DIR/$TOOL"
+            break
+        fi
+    done
+
+    [ -x "$EXEC" ] || {
+        echo "pi_restore: missing tool: $TOOL" >&2
+        exit 1
+    }
+
+    copy_exec "$EXEC"
+
+    echo "pi_restore: runtime available: $TOOL"
+done
+
+TARGET="$DESTDIR/usr/lib/workstation-backup"
+
+mkdir -p "$TARGET"
+
+install -m 0755 \
+    "$SOURCE/restore-engine.sh" \
+    "$TARGET/restore-engine.sh"
+
+install -m 0644 \
+    "$SOURCE/restore-verify.sh" \
+    "$TARGET/restore-verify.sh"
+
+install -m 0755 \
+    "$SOURCE/restore-diagnostics.sh" \
+    "$TARGET/restore-diagnostics.sh"
+
+echo "pi_restore: restore runtime prepared"

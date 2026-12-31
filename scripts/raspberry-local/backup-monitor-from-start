@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Attach monitoring to an already armed backup.
+set -Eeuo pipefail
+export LC_ALL=C
+
+usage() {
+    echo "Usage:"
+    echo "  backup-monitor-from-start MOUNT SOURCE HOST START_LOG [--once]"
+    echo "  backup-monitor-from-start --extract-id START_LOG"
+    echo "This adapter never starts, stops or modifies a backup."
+}
+
+extract_id() {
+    python3 -B - "$1" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+
+if not path.is_file() or path.is_symlink():
+    raise SystemExit("ERROR: Invalid activation log")
+
+with path.open("rb") as stream:
+    raw = stream.read(1024 * 1024 + 1)
+
+if len(raw) > 1024 * 1024:
+    raise SystemExit("ERROR: Activation log exceeds size limit")
+
+lines = raw.decode("utf-8", errors="replace").splitlines()
+ids = []
+armed = False
+
+for line in lines:
+    line = line.strip()
+
+    if line.startswith("Backup ID:"):
+        match = re.fullmatch(
+            r"Backup ID: ([0-9]{8}-[0-9]{6})", line
+        )
+        if not match:
+            raise SystemExit("ERROR: Malformed backup ID")
+
+        ids.append(match.group(1))
+
+    if line == "Offline backup is armed.":
+        if not ids:
+            raise SystemExit("ERROR: Missing ID before activation")
+        armed = True
+
+if not armed or len(set(ids)) != 1:
+    raise SystemExit(
+        "ERROR: Missing or ambiguous backup activation evidence"
+    )
+
+print(ids[0])
+PY
+}
+
+if [[ "${1:-}" = "--help" ]]; then
+    usage
+    exit 0
+fi
+
+if [[ "${1:-}" = "--extract-id" ]]; then
+    [[ "$#" -eq 2 ]] || exit 2
+    extract_id "$2"
+    exit
+fi
+
+if (( $# < 4 || $# > 5 )); then
+    usage >&2
+    exit 2
+fi
+
+MOUNT="$1"
+SOURCE="$2"
+HOST="$3"
+START_LOG="$4"
+MODE="${5:-}"
+
+case "$MODE" in
+    ""|--once) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+ID="$(extract_id "$START_LOG")"
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+MONITOR="$SCRIPT_DIR/backup-monitor"
+
+test -x "$MONITOR"
+
+echo "Detected backup ID: $ID"
+echo "Attaching independent NAS monitoring."
+
+ARGS=("$MOUNT" "$SOURCE" "$HOST" "$ID")
+
+if [[ "$MODE" = "--once" ]]; then
+    ARGS+=(--once)
+fi
+
+exec "$MONITOR" "${ARGS[@]}"

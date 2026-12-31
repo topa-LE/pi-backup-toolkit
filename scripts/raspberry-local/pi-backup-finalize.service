@@ -1,0 +1,11 @@
+[Unit]
+Description=Pi Backup Toolkit - Finalize Local Offline Backup
+After=local-fs.target
+ConditionPathExists=/var/lib/pi-backup-toolkit/pending-backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/pi-backup-toolkit/backup-finalize
+
+[Install]
+WantedBy=multi-user.target

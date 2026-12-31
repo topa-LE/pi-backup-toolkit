@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+#
+# Pi Backup Toolkit - Local Backup Finalizer
+#
+# Disarms the one-shot backup trigger after normal boot.
+# Backup success is not assumed without checking BACKUP_COMPLETE.
+#
+
+set -euo pipefail
+
+BOOT_DIR="/boot/firmware"
+NORMAL_CMDLINE="${BOOT_DIR}/cmdline.txt"
+BACKUP_CMDLINE="${BOOT_DIR}/workstation-backup-cmdline.txt"
+
+STATE_DIR="/var/lib/pi-backup-toolkit"
+PENDING_FILE="${STATE_DIR}/pending-backup"
+RESULT_FILE="${STATE_DIR}/last-result"
+
+log()
+{
+    printf '[pi-backup-toolkit] %s\n' "$*"
+}
+
+fail()
+{
+    printf '[pi-backup-toolkit] ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] ||
+    fail "Root privileges required."
+
+[ -f "$PENDING_FILE" ] || exit 0
+
+[ -r "$NORMAL_CMDLINE" ] ||
+    fail "Normal boot command line missing."
+
+[ -d "$BOOT_DIR" ] ||
+    fail "Firmware directory missing."
+
+case " $(cat /proc/cmdline) " in
+    *" workstation_backup=1 "*)
+        fail "Backup boot environment is still active."
+        ;;
+esac
+
+BACKUP_ID="$(cat "$PENDING_FILE")"
+
+[[ "$BACKUP_ID" =~ ^[0-9]{8}-[0-9]{6}$ ]] ||
+    fail "Invalid pending backup ID."
+
+NORMAL="$(
+    tr '\n' ' ' < "$NORMAL_CMDLINE" |
+    sed 's/[[:space:]]*$//'
+)"
+
+[ -n "$NORMAL" ] ||
+    fail "Normal kernel command line is empty."
+
+TEMP="$(mktemp "${BOOT_DIR}/.backup-finalize.XXXXXX")"
+trap 'rm -f "$TEMP"' EXIT
+
+printf '%s\n' "${NORMAL} workstation_backup=1" > "$TEMP"
+chmod 0644 "$TEMP"
+mv -f "$TEMP" "$BACKUP_CMDLINE"
+
+sync
+
+log "Backup trigger disarmed."
+log "Backup ID: $BACKUP_ID"
+
+mkdir -p "$STATE_DIR"
+
+TEMP_RESULT="$(mktemp "${STATE_DIR}/.last-result.XXXXXX")"
+trap 'rm -f "$TEMP" "$TEMP_RESULT"' EXIT
+
+{
+    printf 'BACKUP_ID=%s\n' "$BACKUP_ID"
+    printf 'STATUS=AWAITING_NFS_VERIFICATION\n'
+    printf 'FINALIZED_AT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "$TEMP_RESULT"
+
+chmod 0644 "$TEMP_RESULT"
+mv -f "$TEMP_RESULT" "$RESULT_FILE"
+
+rm -f "$PENDING_FILE"
+
+log "Normal boot restored."
+log "Backup destination verification is still required."

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+export LC_ALL=C
+
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+    echo "Usage: backup-monitor-latest MOUNT SOURCE HOST [--once]" >&2
+    exit 2
+fi
+
+MOUNT="$1"
+SOURCE="$2"
+HOST="$3"
+OPTION="${4:-}"
+
+[[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]
+[[ "$MOUNT" = /* ]]
+[[ -z "$OPTION" || "$OPTION" = --once ]]
+
+ACTUAL_SOURCE="$(findmnt -rn -M "$MOUNT" -o SOURCE)"
+FSTYPE="$(findmnt -rn -M "$MOUNT" -o FSTYPE)"
+
+[[ "$ACTUAL_SOURCE" = "$SOURCE" ]] || {
+    echo "Unexpected mount source" >&2
+    exit 1
+}
+
+[[ "$FSTYPE" = nfs || "$FSTYPE" = nfs4 ]]
+
+BASE="${MOUNT%/}/$HOST"
+[[ -d "$BASE" && ! -L "$BASE" ]]
+
+LATEST=""
+ACTIVE=""
+
+shopt -s nullglob
+
+for PATHNAME in "$BASE"/backup-*; do
+    [[ -d "$PATHNAME" && ! -L "$PATHNAME" ]] || continue
+
+    NAME="${PATHNAME##*/}"
+
+    if [[ "$NAME" =~ ^backup-([0-9]{8}-[0-9]{6})(\.incomplete)?$ ]]; then
+        ID="${BASH_REMATCH[1]}"
+        SUFFIX="${BASH_REMATCH[2]}"
+
+        if [[ "$ID" > "$LATEST" ]]; then
+            LATEST="$ID"
+        fi
+
+        if [[ "$SUFFIX" = .incomplete && "$ID" > "$ACTIVE" ]]; then
+            ACTIVE="$ID"
+        fi
+    fi
+done
+
+[[ -n "$LATEST" ]] || {
+    echo "No backup found for $HOST" >&2
+    exit 1
+}
+
+if [[ -n "$ACTIVE" && "$ACTIVE" = "$LATEST" ]]; then
+    echo "Active or incomplete backup: $ACTIVE"
+else
+    echo "Latest backup: $LATEST"
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+
+ARGS=("$MOUNT" "$SOURCE" "$HOST" "$LATEST")
+
+if [[ "$OPTION" = --once ]]; then
+    ARGS+=(--once)
+fi
+
+exec "$SCRIPT_DIR/backup-monitor" "${ARGS[@]}"

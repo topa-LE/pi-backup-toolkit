@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+#
+# Pi Backup Toolkit - Local Offline Backup Starter
+#
+# Starts a one-shot offline backup using Raspberry Pi tryboot.
+# The proven backup engine remains unchanged.
+#
+
+set -euo pipefail
+
+BOOT_DIR="/boot/firmware"
+NORMAL_CMDLINE="${BOOT_DIR}/cmdline.txt"
+BACKUP_CMDLINE="${BOOT_DIR}/workstation-backup-cmdline.txt"
+BACKUP_INITRAMFS="${BOOT_DIR}/workstation-backup-initramfs8"
+TRYBOOT_CONFIG="${BOOT_DIR}/tryboot.txt"
+
+HOST_CONFIG="/opt/workstation-backup/host.conf"
+HOST_ENGINE="/opt/workstation-backup/backup-engine.sh"
+
+STATE_DIR="/var/lib/pi-backup-toolkit"
+STATE_FILE="${STATE_DIR}/pending-backup"
+
+usage()
+{
+    echo "Usage: backup-local --check"
+    echo "       backup-local --start"
+}
+
+fail()
+{
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+check_environment()
+{
+    [ "$(id -u)" -eq 0 ] ||
+        fail "Root privileges required."
+
+    for file in \
+        "$NORMAL_CMDLINE" \
+        "$TRYBOOT_CONFIG" \
+        "$BACKUP_CMDLINE" \
+        "$BACKUP_INITRAMFS" \
+        "$HOST_CONFIG" \
+        "$HOST_ENGINE"
+    do
+        [ -r "$file" ] ||
+            fail "Required file missing: $file"
+    done
+
+    grep -Eq \
+        '^[[:space:]]*kernel=kernel8.img[[:space:]]*$' \
+        "$TRYBOOT_CONFIG" ||
+        fail "Tryboot kernel configuration missing."
+
+    grep -Eq \
+        '^[[:space:]]*cmdline=workstation-backup-cmdline.txt[[:space:]]*$' \
+        "$TRYBOOT_CONFIG" ||
+        fail "Tryboot command line configuration missing."
+
+    grep -Eq \
+        '^[[:space:]]*initramfs[[:space:]]+workstation-backup-initramfs8[[:space:]]+followkernel[[:space:]]*$' \
+        "$TRYBOOT_CONFIG" ||
+        fail "Tryboot initramfs configuration missing."
+
+    [ -s "$BACKUP_INITRAMFS" ] ||
+        fail "Backup initramfs is empty."
+
+    [ -s "$NORMAL_CMDLINE" ] ||
+        fail "Normal kernel command line is empty."
+
+    [ -s "$HOST_CONFIG" ] ||
+        fail "Host configuration is empty."
+
+    [ -s "$HOST_ENGINE" ] ||
+        fail "Backup engine is empty."
+
+    bash -n "$HOST_ENGINE" ||
+        fail "Backup engine syntax check failed."
+
+    command -v lsinitramfs >/dev/null 2>&1 ||
+        fail "lsinitramfs is missing."
+
+    local contents
+
+    contents="$(lsinitramfs "$BACKUP_INITRAMFS")" ||
+        fail "Cannot inspect backup initramfs."
+
+    grep -Eq '(^|/)backup-engine\.sh$' <<< "$contents" ||
+        fail "Backup engine missing inside initramfs."
+
+    grep -Eq '(^|/)host\.conf$' <<< "$contents" ||
+        fail "Host configuration missing inside initramfs."
+
+    grep -Eq '(^|/)workstation_backup$' <<< "$contents" ||
+        fail "Backup initramfs startup script missing."
+
+    command -v systemctl >/dev/null 2>&1 ||
+        fail "systemctl is unavailable."
+
+    [ ! -e "$STATE_FILE" ] ||
+        fail "A previous backup is still pending."
+
+    if grep -qw 'workstation_backup_run=1' "$BACKUP_CMDLINE"; then
+        fail "Backup run is already armed."
+    fi
+
+    echo "OK: Local backup prerequisites verified."
+    echo "NOTE: This check does not validate every runtime library."
+}
+
+start_backup()
+{
+    check_environment
+
+    local backup_id normal temporary_cmdline
+
+    backup_id="$(date -u +%Y%m%d-%H%M%S)"
+
+    normal="$(
+        tr '\n' ' ' < "$NORMAL_CMDLINE" |
+        sed 's/[[:space:]]*$//'
+    )"
+
+    [ -n "$normal" ] ||
+        fail "Normal kernel command line is empty."
+
+    case " $normal " in
+        *" workstation_backup_run=1 "*)
+            fail "Normal boot command line contains a backup trigger."
+            ;;
+    esac
+
+    mkdir -p "$STATE_DIR"
+
+    temporary_cmdline="$(mktemp "${BOOT_DIR}/.backup-cmdline.XXXXXX")"
+
+    printf '%s\n' \
+        "${normal} workstation_backup=1 workstation_backup_run=1 workstation_backup_id=${backup_id}" \
+        > "$temporary_cmdline"
+
+    chmod 0644 "$temporary_cmdline"
+
+    mv -f "$temporary_cmdline" "$BACKUP_CMDLINE"
+
+    printf '%s\n' "$backup_id" > "$STATE_FILE"
+
+    sync
+
+    echo "Backup ID: $backup_id"
+    echo "Offline backup is armed."
+    echo "Starting Raspberry Pi one-shot tryboot ..."
+
+    if ! systemctl reboot --reboot-argument='0 tryboot'; then
+        echo "ERROR: Reboot command failed." >&2
+        echo "Backup remains pending; manual recovery is required." >&2
+        exit 1
+    fi
+}
+
+case "${1:-}" in
+    --check)
+        check_environment
+        ;;
+    --start)
+        start_backup
+        ;;
+    *)
+        usage
+        exit 64
+        ;;
+esac
