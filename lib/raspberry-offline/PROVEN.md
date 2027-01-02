@@ -27,7 +27,7 @@ Verified functionality:
     BACKUP_STATUS=VERIFIED
     EXTERNAL_RESTORE_STATUS=VERIFIED
     AUTOMATIC_OFFLINE_RESTORE_STATUS=EXPERIMENTAL
-    LIVE_MONITORING_STATUS=ACCEPTANCE_PENDING
+    LIVE_MONITORING_STATUS=PASS
 
 A successful backup alone does not prove restore capability.
 
@@ -56,7 +56,7 @@ not the automatic in-place restore implementation.
 - Automatic in-place offline restore has not passed hardware acceptance.
 - Adaptive restore utilities are not an integrated unattended restore workflow.
 - Monitoring has been tested against completed backup telemetry.
-- Live monitoring acceptance remains pending.
+- Live monitoring acceptance passed on 31 December 2026.
 - Validation is specific to the tested hardware and storage layout.
 
 ## Local validation evidence

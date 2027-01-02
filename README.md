@@ -561,7 +561,7 @@ It does not constitute a physical restore test on Raspberry Pi.
 </tr>
 <tr>
 <td width="261" align="left">Backup monitoring</td>
-<td width="576" align="left">Completed backup validated; live acceptance pending</td>
+<td width="576" align="left">End-to-end live backup monitoring validated</td>
 </tr>
 </table>
 

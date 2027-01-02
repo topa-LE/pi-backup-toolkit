@@ -107,7 +107,7 @@ Total recorded component checks: 65/65.
 Real completed backup telemetry was used for NAS validation.
 Directory transitions and activation handoff were simulated.
 
-An end-to-end live backup monitoring test remains pending.
+An end-to-end live backup monitoring test passed on 31 December 2026.
 Automatic invocation during backup activation is not installed.
 The native backup launcher remains unchanged.
 
@@ -159,5 +159,34 @@ selecting an older completed backup before the new
 directory appears.
 
 The latest-backup launcher has been validated against
-an existing completed backup. Live acceptance during
-the next scheduled backup remains pending.
+an existing completed backup. Live acceptance was completed during a regular offline backup
+on 31 December 2026.
+
+## Verified live backup acceptance
+
+The independent monitor passed an end-to-end hardware
+acceptance test on 31 December 2026.
+
+| Validation item | Result |
+| --- | --- |
+| Hardware | Raspberry Pi 3 Model B |
+| System storage | 32 GB SSD |
+| Backup method | Offline backup using one-shot tryboot |
+| Monitoring duration | 38 minutes 32 seconds |
+| Compressed archive size | 3.998 GiB |
+| Boot partition progress | 100% |
+| Root partition progress | 100% |
+| Backup completion detection | PASS |
+| SHA-256 verification | 8/8 PASS |
+| Independent Partclone checks | 2/2 PASS |
+| Return to normal operating system | PASS |
+| Previous backup directories retained | 4/4 PASS |
+
+Archive integrity and host reboot were verified separately
+after monitoring completed. The monitor itself remains
+read-only and does not independently certify archive integrity
+or host boot success.
+
+Automatic monitor invocation is not installed. Automatic
+offline restore remains experimental and was not executed
+during this acceptance test.
