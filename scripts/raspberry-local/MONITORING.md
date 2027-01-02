@@ -10,12 +10,32 @@ The monitor does not start, stop, modify or restore backups.
 
 ## Components
 
-| Component | Purpose |
-| --- | --- |
-| backup-monitor.py | Telemetry parsing and phase detection |
-| backup-monitor | NFS monitoring launcher |
-| backup-monitor-from-start | Activation log adapter |
-| backup-monitor-latest | Latest backup selection |
+<table width="1012">
+<thead>
+<tr>
+<th width="350" align="left">Component</th>
+<th width="662" align="left">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td width="350" align="left">backup-monitor.py</td>
+<td width="662" align="left">Telemetry parsing and phase detection</td>
+</tr>
+<tr>
+<td width="350" align="left">backup-monitor</td>
+<td width="662" align="left">NFS monitoring launcher</td>
+</tr>
+<tr>
+<td width="350" align="left">backup-monitor-from-start</td>
+<td width="662" align="left">Activation log adapter</td>
+</tr>
+<tr>
+<td width="350" align="left">backup-monitor-latest</td>
+<td width="662" align="left">Latest backup selection</td>
+</tr>
+</tbody>
+</table>
 
 ## Requirements
 
@@ -62,15 +82,44 @@ It does not execute the native backup launcher.
 
 ## Observed backup phases
 
-| Phase | Evidence |
-| --- | --- |
-| Disk metadata | Backup engine log |
-| Boot partition | Partclone log and archive metadata |
-| Root partition | Partclone log and archive metadata |
-| ZSTD verification | Backup engine log |
-| SHA256 verification | Backup engine log |
-| Finalization | Backup engine log |
-| Completion | Matching completion marker and final directory in watch mode |
+<table width="1012">
+<thead>
+<tr>
+<th width="350" align="left">Phase</th>
+<th width="662" align="left">Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td width="350" align="left">Disk metadata</td>
+<td width="662" align="left">Backup engine log</td>
+</tr>
+<tr>
+<td width="350" align="left">Boot partition</td>
+<td width="662" align="left">Partclone log and archive metadata</td>
+</tr>
+<tr>
+<td width="350" align="left">Root partition</td>
+<td width="662" align="left">Partclone log and archive metadata</td>
+</tr>
+<tr>
+<td width="350" align="left">ZSTD verification</td>
+<td width="662" align="left">Backup engine log</td>
+</tr>
+<tr>
+<td width="350" align="left">SHA256 verification</td>
+<td width="662" align="left">Backup engine log</td>
+</tr>
+<tr>
+<td width="350" align="left">Finalization</td>
+<td width="662" align="left">Backup engine log</td>
+</tr>
+<tr>
+<td width="350" align="left">Completion</td>
+<td width="662" align="left">Matching completion marker and final directory in watch mode</td>
+</tr>
+</tbody>
+</table>
 
 ## Operational behavior
 
@@ -95,12 +144,32 @@ for independent backup acceptance.
 
 ## Development validation
 
-| Milestone | Result |
-| --- | --- |
-| RPI-155: telemetry parsing | 20/20 |
-| RPI-156: phase and directory detection | 22/22 |
-| RPI-157: NAS and launcher tests | 12/12 |
-| RPI-158: activation adapter | 11/11 |
+<table width="1012">
+<thead>
+<tr>
+<th width="350" align="left">Milestone</th>
+<th width="662" align="left">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td width="350" align="left">RPI-155: telemetry parsing</td>
+<td width="662" align="left">20/20</td>
+</tr>
+<tr>
+<td width="350" align="left">RPI-156: phase and directory detection</td>
+<td width="662" align="left">22/22</td>
+</tr>
+<tr>
+<td width="350" align="left">RPI-157: NAS and launcher tests</td>
+<td width="662" align="left">12/12</td>
+</tr>
+<tr>
+<td width="350" align="left">RPI-158: activation adapter</td>
+<td width="662" align="left">11/11</td>
+</tr>
+</tbody>
+</table>
 
 Total recorded component checks: 65/65.
 
@@ -167,20 +236,64 @@ on 31 December 2026.
 The independent monitor passed an end-to-end hardware
 acceptance test on 31 December 2026.
 
-| Validation item | Result |
-| --- | --- |
-| Hardware | Raspberry Pi 3 Model B |
-| System storage | 32 GB SSD |
-| Backup method | Offline backup using one-shot tryboot |
-| Monitoring duration | 38 minutes 32 seconds |
-| Compressed archive size | 3.998 GiB |
-| Boot partition progress | 100% |
-| Root partition progress | 100% |
-| Backup completion detection | PASS |
-| SHA-256 verification | 8/8 PASS |
-| Independent Partclone checks | 2/2 PASS |
-| Return to normal operating system | PASS |
-| Previous backup directories retained | 4/4 PASS |
+<table width="1012">
+<thead>
+<tr>
+<th width="350" align="left">Validation item</th>
+<th width="662" align="left">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td width="350" align="left">Hardware</td>
+<td width="662" align="left">Raspberry Pi 3 Model B</td>
+</tr>
+<tr>
+<td width="350" align="left">System storage</td>
+<td width="662" align="left">32 GB SSD</td>
+</tr>
+<tr>
+<td width="350" align="left">Backup method</td>
+<td width="662" align="left">Offline backup using one-shot tryboot</td>
+</tr>
+<tr>
+<td width="350" align="left">Monitoring duration</td>
+<td width="662" align="left">38 minutes 32 seconds</td>
+</tr>
+<tr>
+<td width="350" align="left">Compressed archive size</td>
+<td width="662" align="left">3.998 GiB</td>
+</tr>
+<tr>
+<td width="350" align="left">Boot partition progress</td>
+<td width="662" align="left">100%</td>
+</tr>
+<tr>
+<td width="350" align="left">Root partition progress</td>
+<td width="662" align="left">100%</td>
+</tr>
+<tr>
+<td width="350" align="left">Backup completion detection</td>
+<td width="662" align="left">PASS</td>
+</tr>
+<tr>
+<td width="350" align="left">SHA-256 verification</td>
+<td width="662" align="left">8/8 PASS</td>
+</tr>
+<tr>
+<td width="350" align="left">Independent Partclone checks</td>
+<td width="662" align="left">2/2 PASS</td>
+</tr>
+<tr>
+<td width="350" align="left">Return to normal operating system</td>
+<td width="662" align="left">PASS</td>
+</tr>
+<tr>
+<td width="350" align="left">Previous backup directories retained</td>
+<td width="662" align="left">4/4 PASS</td>
+</tr>
+</tbody>
+</table>
 
 Archive integrity and host reboot were verified separately
 after monitoring completed. The monitor itself remains
